@@ -568,8 +568,8 @@ def pick_frame_times(
         end_epoch = markers[-1].ts_ms / 1000.0
         end_label = markers[-1].text
     elif comp_epoch is not None and step_slice.completion_line is not None:
-        # The log stamps whole seconds, so this frame may come before the completion line within its second.
-        end_label = f"state in the second of: {step_slice.completion_line.strip()}"
+        # The log stamps whole seconds, so this frame may come before the completion line.
+        end_label = f"state near the completion log time: {step_slice.completion_line.strip()}"
         if short_step:
             if completion_delta_s == 0:
                 action_epoch = max(action_epoch, start_epoch + SAME_SECOND_ACTION_OFFSET_SECONDS)
