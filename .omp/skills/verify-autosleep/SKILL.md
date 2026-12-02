@@ -35,9 +35,11 @@ setsid --fork --wait ~/.omp/agent/tools/bin/nomad-heavy \
   --fetch build/run/clientGameTest/logs/ \
   -- .omp/skills/verify-autosleep/scripts/run-verify.sh \
      --step <step-id> \
-     --out build/verify-proof \
+     --out build/verify-proof/latest \
   > "$LOG" 2>&1
 ```
+
+`run-verify.sh` clears `WAYLAND_DISPLAY` and `AUTOSLEEP_RECORDING_DISPLAY`, sets `AUTOSLEEP_RECORDING_DISPLAY_FILE=/dev/null`, and accepts `--out` only when it resolves to a descendant of `build/verify-proof/` inside the checkout (rejecting `build/verify-proof` itself, the checkout root, parent escapes, and symlinks).
 
 Wait for completion with `~/.omp/agent/tools/bin/nomad-wait --timeout 1h "$LOG"` rather than polling.
 
@@ -61,7 +63,7 @@ Because `runClientGameTest` is a batch run rather than a standing daemon, doctor
 .omp/skills/verify-autosleep/scripts/doctor.sh "$PWD"
 ```
 
-2. Post-flight on fetched logs after the job finishes (or after any surprise): confirms `latest.log` exists, `AutoSleep client initialised.` appeared, `AutoSleep is off:` did not appear, `[CLIENT_GAMETEST_RECORDER]` markers were emitted, and the target step passed without a `FAILED:` line.
+2. Post-flight on fetched logs after the job finishes (or after any surprise): confirms `latest.log` exists, `AutoSleep client initialised.` appeared, `AutoSleep is off:` did not appear, `[CLIENT_GAMETEST_RECORDER]` markers were emitted, and each checked step emitted its positive completion line (`[SAFEGUARD] <id>: passed` for safeguard steps, or the terminal showcase and `[BED_RULE]` outcome lines for showcase and bed-rule steps) without failure markers or assertion errors. Running `doctor.sh --log <latest.log>` without `--step` checks all 51 known steps.
 
 ```bash
 .omp/skills/verify-autosleep/scripts/doctor.sh \
@@ -85,21 +87,21 @@ For the unit-test-only Baritone-missing guard (`BaritoneMissingTest`), run `./gr
 
 ## Evidence
 
-Copy fetched proof out of `build/verify-proof/<step-id>/` into a persistent proof folder (under `~/agent-work/<Task>/verify/<feature-id>/`, or the task's designated proof directory) before cleaning scratch state:
+Copy fetched proof out of `build/verify-proof/latest/<step-id>/` into a persistent proof folder (under `~/agent-work/<Task>/verify/<feature-id>/`, or the task's designated proof directory) before cleaning scratch state:
 
 ```bash
 PROOF_DIR=~/agent-work/<Task>/verify/<feature-id>
 mkdir -p "$PROOF_DIR"
-cp -a build/verify-proof/<step-id>/. "$PROOF_DIR/"
+cp -a build/verify-proof/latest/<step-id>/. "$PROOF_DIR/"
 cp build/run/clientGameTest/logs/latest.log "$PROOF_DIR/latest.log"
 ```
 
 Valid proof for a feature contains:
 
-- `summary.txt`: startup check (`AutoSleep client initialised.`), the step's `[CLIENT_GAMETEST_RECORDER]` lines, any `[BED_RULE]` or `[SAFEGUARD]` lines for that step, and the pass/fail verdict.
+- `summary.txt`: startup check (`AutoSleep client initialised.`), `run_exit` when invoked via `run-verify.sh`, positive `completion_evidence`, the step's `[CLIENT_GAMETEST_RECORDER]` lines, any `[BED_RULE]` or `[SAFEGUARD]` lines for that step, screenshot timestamps, and the PASS or FAIL verdict.
 - `recorder-lines.txt`: all `[CLIENT_GAMETEST_RECORDER]` epoch-millisecond markers from the run.
 - `latest.log`: the full client GameTest log from `build/run/clientGameTest/logs/latest.log`.
-- `01-start.png`, `02-action.png`, `03-end.png`: 1920x1080 PNG frames extracted from `build/recording/raw.mp4` at the step's marker timestamps (when run without `--no-video`), showing both HUD panels (`DayNightCycleHud` on the top left and `ClientGameTestRecordingHud` on the top right) and the player in the world.
+- `01-start.png`, `02-action.png`, `03-end.png`: 1920x1080 PNG frames extracted from `build/recording/raw.mp4` (when run without `--no-video`), showing both HUD panels (`DayNightCycleHud` on the top left and `ClientGameTestRecordingHud` on the top right) and the player in the world. Frame timestamps calibrate against `ffmpeg-start` and `ffmpeg-end`, hold a 1.0 s margin before scenario transitions on multi-second hold endings, and use `[CLIENT_GAMETEST_RECORDER]` markers, in-step action log lines, and completion events (`[SAFEGUARD] <id>: passed` and `[BED_RULE]` outcomes) so sparse-marker safeguard steps produce all three frames. If the log cannot locate an action or completion event for video extraction, `extract-proof.py` fails the step explicitly instead of writing a two-frame PASS.
 
 For the full captioned showcase video of steps 1 to 4 (`out-of-reach`, `in-reach`, `nearest-bed-blue`, `nearest-bed-red`), follow `CLAUDE.md` to run `scripts/record-client-gametest.sh` on `server2` with `AUTOSLEEP_RECORDING_DISPLAY=:1` and cut with `scripts/finalize-recording.sh`.
 
@@ -122,5 +124,5 @@ ls -la "$PROOF_DIR"
 All helper scripts live in `.omp/skills/verify-autosleep/scripts/` and are executable:
 
 - `.omp/skills/verify-autosleep/scripts/doctor.sh [checkout-dir]` checks checkout prerequisites and Nomad capacity before launch. `.omp/skills/verify-autosleep/scripts/doctor.sh --log <latest.log> [--step <step-id>]` verifies startup and step outcome after launch.
-- `.omp/skills/verify-autosleep/scripts/run-verify.sh [--no-video] [--step <id[,id...]>] [--out <dir>]` runs inside `nomad-heavy`, invokes `scripts/record-client-gametest.sh` under headless Xvfb (or plain `runClientGameTest` with `--no-video`), and calls `extract-proof.py` before returning the Gradle exit code.
-- `.omp/skills/verify-autosleep/scripts/extract-proof.py --log <latest.log> --step <id[,id...]> --out <dir> [--raw <raw.mp4> --start <ffmpeg-start>]` filters per-step logs and extracts before, action, and end PNG frames from the recorded capture.
+- `.omp/skills/verify-autosleep/scripts/run-verify.sh [--no-video] [--step <id[,id...]>] [--out <proof-subdir>]` validates that `--out` resolves inside `build/verify-proof/` (default `build/verify-proof/latest`), unsets `WAYLAND_DISPLAY` and `AUTOSLEEP_RECORDING_DISPLAY`, runs `scripts/record-client-gametest.sh` under headless Xvfb (or plain `runClientGameTest` with `--no-video`), and calls `extract-proof.py` with `--run-exit` and `--end` before returning the Gradle exit code.
+- `.omp/skills/verify-autosleep/scripts/extract-proof.py --log <latest.log> --step <id[,id...]> --out <dir> [--raw <raw.mp4> --start <ffmpeg-start> --end <ffmpeg-end>] [--run-exit <code>]` validates positive per-step completion, filters per-step logs, and extracts before, action, and end PNG frames from the recorded capture (failing explicitly if any required frame event is missing).

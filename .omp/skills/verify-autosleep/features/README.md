@@ -6,20 +6,20 @@ This directory is the maintained map for verifying the user-facing behavior of A
 
 - Submit every Gradle or Minecraft run through `~/.omp/agent/tools/bin/nomad-heavy --mem 12G --label autosleep-verify --lock "$PWD/.gametest.lock" --checkout "$PWD"`.
 - Run `.omp/skills/verify-autosleep/scripts/doctor.sh "$PWD"` before submitting and confirm an eligible Nomad node can take the job.
-- Run under headless Xvfb (`LIBGL_ALWAYS_SOFTWARE=1`, `AUTOSLEEP_RECORDING_AUDIO=off`, `AUTOSLEEP_RECORDING_DISPLAY_FILE=/dev/null`). Never drive `WAYLAND_DISPLAY=wayland-0`.
+- Run under headless Xvfb (`LIBGL_ALWAYS_SOFTWARE=1`, `AUTOSLEEP_RECORDING_AUDIO=off`, `AUTOSLEEP_RECORDING_DISPLAY` unset, `AUTOSLEEP_RECORDING_DISPLAY_FILE=/dev/null`). Never drive `WAYLAND_DISPLAY=wayland-0`.
 - Let Gradle recreate `build/run/clientGameTest/` via `deleteGameTestRunDir` and `prepareClientGameTestRun` so every run starts from a clean options file (`1920x1080`, GUI scale 3, `-Ddevauth.enabled=false`).
 - Keep scratch logs under `/srv/agent-ssd1/scratch/<task>/` and copy proof out of `build/verify-proof/` into a persistent proof directory before cleanup.
 
 ## Driving conventions
 
-- Drive every feature through `.omp/skills/verify-autosleep/scripts/run-verify.sh --step <step-id> --out build/verify-proof` inside `nomad-heavy`.
+- Drive every feature through `.omp/skills/verify-autosleep/scripts/run-verify.sh --step <step-id> --out build/verify-proof/latest` inside `nomad-heavy`. `--out` must resolve to a subdirectory inside `build/verify-proof/` (the root `build/verify-proof`, checkout paths, and symlinks are refused).
 - Treat step IDs, class names, and method names as literal. All 51 steps run in one batch `runClientGameTest` execution, so pass comma-separated step IDs to collect proof for several features in one run.
-- Confirm `AutoSleep client initialised.` appears in `build/run/clientGameTest/logs/latest.log` via `doctor.sh --log ... --step ...` before accepting any step result.
+- Confirm `AutoSleep client initialised.` and positive step completion lines in `build/run/clientGameTest/logs/latest.log` via `doctor.sh --log ... --step ...` before accepting any step result.
 - Never claim a feature without a GameTest (such as daytime thunderstorm sleep or the standalone Baritone jar warning) was verified by `runClientGameTest`. Report the gap or cite the separate unit test explicitly.
 
 ## Proof and skip reporting
 
-- Capture both the action and the resulting state. Recorded runs extract `01-start.png`, `02-action.png`, and `03-end.png` from `build/recording/raw.mp4` using `[CLIENT_GAMETEST_RECORDER]` timestamps, with `DayNightCycleHud` and `ClientGameTestRecordingHud` visible on screen.
+- Capture both the action and the resulting state. Recorded runs extract `01-start.png`, `02-action.png`, and `03-end.png` from `build/recording/raw.mp4` using `[CLIENT_GAMETEST_RECORDER]` markers, in-step action log events, and completion events (`[SAFEGUARD] <id>: passed` and `[BED_RULE]` lines), calibrated with `ffmpeg-start` and `ffmpeg-end`, with `DayNightCycleHud` and `ClientGameTestRecordingHud` visible on screen. Extraction fails explicitly if the log cannot locate an action or completion event rather than returning a two-frame PASS.
 - Every proof directory includes `summary.txt`, `recorder-lines.txt`, and `latest.log`, plus the PNG screenshots when run without `--no-video`.
 - Record the Nomad job ID, exact command, exit code, and feature step ID with the proof.
 - Retain proof artifacts outside `build/` when cleaning scratch state.

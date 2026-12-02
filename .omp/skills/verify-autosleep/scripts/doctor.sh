@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Pre-flight and post-flight read-only doctor for AutoSleep verification.
-#
 # Pre-flight:
 #   doctor.sh [checkout-dir]
 # Post-flight:
