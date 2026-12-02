@@ -553,9 +553,9 @@ def pick_frame_times(
             end_label = f"{markers[-1].text} ({END_HOLD_MARGIN_SECONDS:.2f}s before transition)"
         elif boundary_epoch is not None:
             if boundary_epoch - last_epoch < BOUNDARY_GAP_SECONDS:
-                end_epoch = max(
-                    start_epoch + start_offset,
-                    last_epoch - END_BEFORE_BOUNDARY_SECONDS,
+                return None, (
+                    f"the next step starts {boundary_epoch - last_epoch:.2f}s after "
+                    f"'{markers[-1].text}', so no frame of '{step_slice.step_id}' shows it"
                 )
             else:
                 end_epoch = min(
@@ -600,9 +600,9 @@ def pick_frame_times(
         )
 
     if action_epoch > end_epoch - MIN_FRAME_GAP_SECONDS:
-        action_epoch = max(
-            start_epoch + start_offset + MIN_FRAME_GAP_SECONDS,
-            (start_epoch + end_epoch) / 2.0,
+        return None, (
+            f"the log places '{action_label}' less than {MIN_FRAME_GAP_SECONDS:.2f}s before "
+            f"the end of '{step_slice.step_id}', so no frame pair shows the action and its result"
         )
 
     act_ts = clamp_time(action_epoch - capture_start, duration)
