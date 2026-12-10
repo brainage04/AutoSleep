@@ -34,8 +34,9 @@ public abstract class NetworkSynchronizerMixin {
                                     "Ljava/util/concurrent/locks/Condition;await(JLjava/util/concurrent/TimeUnit;)Z",
                             remap = false))
     private boolean autosleep$awaitOnlyWhileStillWaiting(
-            Condition condition, long time, TimeUnit unit) throws InterruptedException {
-        if (inFlightPackets.get() <= 0 || !mainThreadPacketHandlers.isEmpty()) {
+            final Condition condition, final long time, final TimeUnit unit)
+            throws InterruptedException {
+        if (this.inFlightPackets.get() <= 0 || !this.mainThreadPacketHandlers.isEmpty()) {
             return true;
         }
         return condition.await(time, unit);

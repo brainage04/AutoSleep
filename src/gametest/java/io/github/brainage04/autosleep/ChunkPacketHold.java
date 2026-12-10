@@ -23,7 +23,7 @@ public final class ChunkPacketHold {
     private ChunkPacketHold() {}
 
     /** Holds that chunk of the next level after {@code current} for {@code ticks} ticks. */
-    static void armForNextLevel(ClientLevel current, ChunkPos chunk, int ticks) {
+    static void armForNextLevel(final ClientLevel current, final ChunkPos chunk, final int ticks) {
         armedIn = current;
         ChunkPacketHold.chunk = chunk;
         holdTicks = ticks;
@@ -37,9 +37,9 @@ public final class ChunkPacketHold {
     }
 
     /** Whether to hold this packet back; called by the mixin before the game handles it. */
-    public static boolean hold(ClientboundLevelChunkWithLightPacket packet) {
-        Minecraft minecraft = Minecraft.getInstance();
-        ClientLevel level = minecraft.level;
+    public static boolean hold(final ClientboundLevelChunkWithLightPacket packet) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final ClientLevel level = minecraft.level;
         if (replaying
                 || !minecraft.isSameThread()
                 || armedIn == null
@@ -61,14 +61,14 @@ public final class ChunkPacketHold {
     }
 
     /** Hands the held packet to the game once the hold is over. */
-    static void tick(Minecraft minecraft) {
+    static void tick(final Minecraft minecraft) {
         if (heldFor == null || --ticksLeft > 0) {
             return;
         }
-        ClientboundLevelChunkWithLightPacket packet = held;
-        ClientLevel level = heldFor;
+        final ClientboundLevelChunkWithLightPacket packet = held;
+        final ClientLevel level = heldFor;
         reset();
-        ClientPacketListener connection = minecraft.getConnection();
+        final ClientPacketListener connection = minecraft.getConnection();
         if (packet != null && connection != null && minecraft.level == level) {
             replaying = true;
             try {

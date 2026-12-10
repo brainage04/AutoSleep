@@ -32,11 +32,11 @@ public final class Showcase {
      * script) fails unless the client draws with the card: a silent fallback to software rendering
      * would be a slow recording that looks like a GPU one.
      */
-    public static void checkRenderer(ClientGameTestContext context) {
+    public static void checkRenderer(final ClientGameTestContext context) {
         if (!Boolean.getBoolean("autosleep.requireNvidia")) {
             return;
         }
-        String gl =
+        final String gl =
                 context.computeOnClient(
                         client ->
                                 GL11.glGetString(GL11.GL_VENDOR)
@@ -56,11 +56,11 @@ public final class Showcase {
      * not hidden. The corners matter: a bed that is half out of the frame is not "on screen".
      */
     public static void assertBedsInView(
-            ClientGameTestContext context, String when, BlockPos... beds) {
+            final ClientGameTestContext context, final String when, final BlockPos... beds) {
         for (BlockPos bed : beds) {
-            String problem = context.computeOnClient(client -> framingProblem(client, bed));
+            final String problem = context.computeOnClient(client -> framingProblem(client, bed));
             if (problem != null) {
-                String view =
+                final String view =
                         context.computeOnClient(
                                 client ->
                                         " (player at "
@@ -88,33 +88,33 @@ public final class Showcase {
      * scene earns. Called before the step marker, which the cut starts 0.10 s after, so the clear
      * itself is never on camera.
      */
-    public static void clearChat(ClientGameTestContext context) {
+    public static void clearChat(final ClientGameTestContext context) {
         context.runOnClient(client -> client.gui.getChat().clearMessages(false));
     }
 
     /** Logs the frame rate the take ran at and holds the last scene for two seconds. */
-    public static void hold(ClientGameTestContext context) {
+    public static void hold(final ClientGameTestContext context) {
         ClientGameTestRecordingHud.log(
                 "Client FPS at the end of the run: "
                         + context.computeOnClient(client -> client.getFps()));
         context.waitTicks(CLOSING_HOLD_TICKS);
     }
 
-    private static @Nullable String framingProblem(Minecraft client, BlockPos bed) {
-        LocalPlayer player = client.player;
-        Vec3 eye = player.getEyePosition();
-        double verticalFov = client.options.fov().get();
-        double halfHorizontalFov =
+    private static @Nullable String framingProblem(final Minecraft client, final BlockPos bed) {
+        final LocalPlayer player = client.player;
+        final Vec3 eye = player.getEyePosition();
+        final double verticalFov = client.options.fov().get();
+        final double halfHorizontalFov =
                 Math.toDegrees(
                         Math.atan(
                                 Math.tan(Math.toRadians(verticalFov) / 2.0D)
                                         * (double) client.getWindow().getWidth()
                                         / client.getWindow().getHeight()));
-        BlockPos otherHalf = otherHalf(client.level, bed);
+        final BlockPos otherHalf = otherHalf(client.level, bed);
         for (Vec3 corner : corners(bed, otherHalf)) {
-            double yawOff =
+            final double yawOff =
                     Math.abs(Mth.wrapDegrees(BedLook.yawTo(eye, corner) - player.getYRot()));
-            double pitchOff = Math.abs(BedLook.pitchTo(eye, corner) - player.getXRot());
+            final double pitchOff = Math.abs(BedLook.pitchTo(eye, corner) - player.getXRot());
             if (yawOff > halfHorizontalFov) {
                 return "a corner of the bed at "
                         + bed
@@ -132,7 +132,7 @@ public final class Showcase {
                         + " degrees above or below the view";
             }
         }
-        HitResult hit =
+        final HitResult hit =
                 client.level.clip(
                         new ClipContext(
                                 eye,
@@ -152,16 +152,16 @@ public final class Showcase {
         return null;
     }
 
-    private static BlockPos otherHalf(Level level, BlockPos bed) {
-        BlockState state = level.getBlockState(bed);
+    private static BlockPos otherHalf(final Level level, final BlockPos bed) {
+        final BlockState state = level.getBlockState(bed);
         return state.getValue(BedBlock.PART) == BedPart.HEAD
                 ? bed.relative(state.getValue(BedBlock.FACING).getOpposite())
                 : bed.relative(state.getValue(BedBlock.FACING));
     }
 
     /** The eight corners of each half: the block footprint's corners at its base and its top. */
-    private static List<Vec3> corners(BlockPos bed, BlockPos otherHalf) {
-        List<Vec3> corners = new ArrayList<>();
+    private static List<Vec3> corners(final BlockPos bed, final BlockPos otherHalf) {
+        final List<Vec3> corners = new ArrayList<>();
         for (BlockPos block : new BlockPos[] {bed, otherHalf}) {
             for (double x = 0.0D; x <= 1.0D; x += 1.0D) {
                 for (double z = 0.0D; z <= 1.0D; z += 1.0D) {

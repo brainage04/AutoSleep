@@ -26,7 +26,7 @@ public final class TimePacketHold {
      * Holds the time packets of the next level after {@code current} for {@code ticks} ticks in
      * which the game is not paused: a paused integrated server sends nothing.
      */
-    static void armForNextLevel(ClientLevel current, int ticks) {
+    static void armForNextLevel(final ClientLevel current, final int ticks) {
         armedIn = current;
         holdTicks = ticks;
     }
@@ -38,9 +38,9 @@ public final class TimePacketHold {
     }
 
     /** Whether to hold this packet back; called by the mixin before the game handles it. */
-    public static boolean hold(ClientboundSetTimePacket packet) {
-        Minecraft minecraft = Minecraft.getInstance();
-        ClientLevel level = minecraft.level;
+    public static boolean hold(final ClientboundSetTimePacket packet) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final ClientLevel level = minecraft.level;
         if (replaying || !minecraft.isSameThread() || armedIn == null || level == null) {
             return false;
         }
@@ -56,16 +56,16 @@ public final class TimePacketHold {
     }
 
     /** Hands the last held packet to the game once the hold is over. */
-    static void tick(Minecraft minecraft) {
+    static void tick(final Minecraft minecraft) {
         if (heldFor == null || minecraft.isPaused() || --ticksLeft > 0) {
             return;
         }
-        ClientboundSetTimePacket packet = held;
-        ClientLevel level = heldFor;
+        final ClientboundSetTimePacket packet = held;
+        final ClientLevel level = heldFor;
         armedIn = null;
         heldFor = null;
         held = null;
-        ClientPacketListener connection = minecraft.getConnection();
+        final ClientPacketListener connection = minecraft.getConnection();
         if (packet != null && connection != null && minecraft.level == level) {
             replaying = true;
             try {

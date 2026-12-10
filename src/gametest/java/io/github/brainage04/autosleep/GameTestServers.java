@@ -14,7 +14,7 @@ final class GameTestServers {
      * MinecraftModConventions' {@code findAvailablePort} avoids).
      */
     static Properties serverProperties() {
-        Properties properties = new Properties();
+        final Properties properties = new Properties();
         properties.setProperty("simulation-distance", "5");
         properties.setProperty("view-distance", "4");
         try (ServerSocket socket = new ServerSocket(0)) {

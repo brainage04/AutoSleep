@@ -1,10 +1,10 @@
 # Development
 
+This page covers only what differs from [Building and GameTests](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/GRADLE_RUN_TASKS.md).
+
 ## Building
 
-- JDK 25 to run Gradle. The mod itself targets Java 21.
-- `./gradlew build` builds the mod into `build/libs` and runs the unit tests. It fails on unformatted code (`./gradlew spotlessApply` fixes that), Checkstyle findings and compiler warnings.
-- `./gradlew runClient` launches a development client.
+- JDK 25 to run Gradle. The mod itself targets Java 21
 
 ## Testing
 
@@ -86,7 +86,7 @@ Each of those steps starts its night from a day, because a player woken at night
 |46|`spectator`|a bed in reach, the player in spectator mode|no turn and no use, sleeps once back in survival|
 |47|`walk-paused`|singleplayer, a bed out of reach, the pause menu open for 31 s during the walk|no message, sleeps in that bed once the menu is closed|
 |48|`walk-paused-overlay`|the same, the game paused for 31 s under an overlay with no screen, as during a resource reload|no message, sleeps in that bed once the overlay is gone|
-|49|`turn-paused-overlay`|singleplayer, midnight, a bed out of the search range; while an overlay pauses the game the player is moved into reach of it|no turn and no use while paused, sleeps once the overlay is gone|
+|49|`turn-paused-overlay`|singleplayer, midnight, a bed out of the search range, and while an overlay pauses the game the player is moved into reach of it|no turn and no use while paused, sleeps once the overlay is gone|
 |50|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
 |51|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
 
@@ -108,5 +108,5 @@ The client GameTest window is 1920x1080 at GUI scale 3, so it fills that screen 
 On a host with a GPU display for recordings, name it in `AUTOSLEEP_RECORDING_DISPLAY` (`:1`) or in `/etc/gametest-recording-display` (`:1 NVIDIA`): the run then draws on that display, holds it under `/tmp/.gtr-recording-display-1.lock` for the whole take, and fails unless the client reports an NVIDIA renderer.
 When a PulseAudio server is reachable it also records the game's sound: the game plays into a private null sink named `autosleep_recording_<timestamp>`, ffmpeg records that sink's monitor as 32-bit float into `build/recording/raw-audio.wav`, and the sink is removed afterwards, so the desktop's own output is never touched.
 Without one (or with `AUTOSLEEP_RECORDING_AUDIO=off`) it records video only and says so.
-Every step and observation the test makes prints a `[CLIENT_GAMETEST_RECORDER] <epoch millis>` line into the game log; with `ffmpeg-start` (the capture's epoch) those lines date each scenario in the recording.
-`scripts/trim-scenarios.py` cuts the scenarios out of the raw capture on those lines, fades every cut for 30 ms, and raises the game's sound by one linear gain, the smaller of the two that reach -20 LUFS and a -2 dBFS true peak, so nothing compresses or limits it; `scripts/finalize-recording.sh` runs the cut, writes the sidecar beside the video and measures the result.
+Every step and observation the test makes prints a `[CLIENT_GAMETEST_RECORDER] <epoch millis>` line into the game log. With `ffmpeg-start` (the capture's epoch) those lines date each scenario in the recording.
+`scripts/trim-scenarios.py` cuts the scenarios out of the raw capture on those lines, fades every cut for 30 ms, and raises the game's sound by one linear gain, the smaller of the two that reach -20 LUFS and a -2 dBFS true peak, so nothing compresses or limits it. `scripts/finalize-recording.sh` runs the cut, writes the sidecar beside the video and measures the result.

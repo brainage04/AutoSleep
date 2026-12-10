@@ -121,24 +121,24 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
     private float @Nullable [] sneakOnTurnFrom;
 
     @Override
-    public void runTest(ClientGameTestContext context) {
+    public void runTest(final ClientGameTestContext context) {
         this.context = context;
         UseBlockCallback.EVENT.register(
                 (player, level, hand, hitResult) -> {
-                    BlockState state = level.getBlockState(hitResult.getBlockPos());
+                    final BlockState state = level.getBlockState(hitResult.getBlockPos());
                     if (!level.isClientSide()
-                            && refuseDoors.get()
+                            && this.refuseDoors.get()
                             && state.getBlock() instanceof DoorBlock) {
-                        refusedDoorUses.incrementAndGet();
+                        this.refusedDoorUses.incrementAndGet();
                         return InteractionResult.FAIL;
                     }
                     if (state.getBlock() instanceof BedBlock) {
                         if (level.isClientSide()) {
-                            clientBedUses.incrementAndGet();
+                            this.clientBedUses.incrementAndGet();
                         } else {
-                            BlockPos head = bedHead(level, hitResult.getBlockPos());
-                            serverBedUses.add(head);
-                            if (head.equals(refusedBed)) {
+                            final BlockPos head = bedHead(level, hitResult.getBlockPos());
+                            this.serverBedUses.add(head);
+                            if (head.equals(this.refusedBed)) {
                                 return InteractionResult.FAIL;
                             }
                         }
@@ -146,12 +146,12 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                     return InteractionResult.PASS;
                 });
         ServerMessageEvents.CHAT_MESSAGE.register(
-                (message, sender, params) -> serverChat.add(message.signedContent()));
+                (message, sender, params) -> this.serverChat.add(message.signedContent()));
         ClientReceiveMessageEvents.GAME.register(
                 (message, overlay) -> {
                     if (message.getContents() instanceof TranslatableContents translatable
                             && translatable.getKey().startsWith(AutoSleep.MOD_ID + ".")) {
-                        modMessages.add(translatable);
+                        this.modMessages.add(translatable);
                     }
                 });
         ClientTickEvents.END_CLIENT_TICK.register(this::watch);
@@ -159,113 +159,116 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         try (TestDedicatedServerContext dedicated =
                 context.worldBuilder().createServer(GameTestServers.serverProperties())) {
             this.dedicated = dedicated;
-            server = dedicated;
-            connection = dedicated.connect();
+            this.server = dedicated;
+            this.connection = dedicated.connect();
             try {
-                setUpServer();
-                run("chat-reaches-the-server", this::chatReachesTheServer);
-                run("stays-up-after-leaving-the-bed", this::staysUpAfterLeavingTheBed);
-                run("stays-up-in-its-own-dimension", this::sleepsInAnotherDimensionAfterStayingUp);
-                run("stay-up-ends-the-next-day", this::staysUpUntilTheNextDayAnywhere);
-                run("stays-up-in-its-own-world", this::sleepsInAnotherWorldAfterStayingUp);
-                run("sneaking-with-blocks", this::waitsWhileSneakingWithBlocks);
-                run("sneak-before-the-click", this::neverClicksWhenSneakingStartsAtTheTurn);
-                run("bed-under-the-floor", this::givesUpABedTheCrosshairCannotReach);
-                run("crosshair-short-of-the-bed", this::neverUsesABedTheCrosshairFallsShortOf);
-                run("server-refuses-the-bed", this::givesUpABedTheServerRefuses);
-                run("monsters-nearby", this::keepsToABedWithMonstersNearby);
-                run("monster-stays", this::givesUpABedAMonsterNeverLeaves);
-                run("monster-walk-away", this::neverWalksBackToAMonstersBed);
-                run("monster-stop", this::stopsAtAMonstersBedOnStop);
-                run("monster-reconnect", this::keepsToAMonstersBedAcrossAReconnect);
-                run("monster-other-dimension", this::usesNoBedElsewhereAfterAMonstersBed);
-                run("monster-bed-broken", this::forgetsAMonstersBedOnceItIsGone);
-                run("bed-in-a-pit", this::neverUsesAWaterBucket);
-                run("walk-never-arrives", this::givesUpAWalkThatNeverArrives);
-                run("walk-switches-beds", this::keepsThePlayersSettingsWhenTheWalkSwitchesBeds);
-                run("own-baritone-goal", this::leavesThePlayersBaritoneAlone);
-                run("goal-from-another-mod", this::keepsAGoalAnotherModSets);
-                run("stop-ends-the-walk", this::staysUpAfterStop);
-                run("mine-during-the-walk", this::letsThePlayerMineDuringTheWalk);
-                run("settings-file", this::keepsTheSettingsFileThePlayers);
-                run("own-chat-control", this::keepsThePlayersOwnChatControl);
-                run("screen-open", this::waitsWhileAScreenIsOpen);
-                run("spectator", this::doesNothingInSpectatorMode);
+                this.setUpServer();
+                this.run("chat-reaches-the-server", this::chatReachesTheServer);
+                this.run("stays-up-after-leaving-the-bed", this::staysUpAfterLeavingTheBed);
+                this.run(
+                        "stays-up-in-its-own-dimension",
+                        this::sleepsInAnotherDimensionAfterStayingUp);
+                this.run("stay-up-ends-the-next-day", this::staysUpUntilTheNextDayAnywhere);
+                this.run("stays-up-in-its-own-world", this::sleepsInAnotherWorldAfterStayingUp);
+                this.run("sneaking-with-blocks", this::waitsWhileSneakingWithBlocks);
+                this.run("sneak-before-the-click", this::neverClicksWhenSneakingStartsAtTheTurn);
+                this.run("bed-under-the-floor", this::givesUpABedTheCrosshairCannotReach);
+                this.run("crosshair-short-of-the-bed", this::neverUsesABedTheCrosshairFallsShortOf);
+                this.run("server-refuses-the-bed", this::givesUpABedTheServerRefuses);
+                this.run("monsters-nearby", this::keepsToABedWithMonstersNearby);
+                this.run("monster-stays", this::givesUpABedAMonsterNeverLeaves);
+                this.run("monster-walk-away", this::neverWalksBackToAMonstersBed);
+                this.run("monster-stop", this::stopsAtAMonstersBedOnStop);
+                this.run("monster-reconnect", this::keepsToAMonstersBedAcrossAReconnect);
+                this.run("monster-other-dimension", this::usesNoBedElsewhereAfterAMonstersBed);
+                this.run("monster-bed-broken", this::forgetsAMonstersBedOnceItIsGone);
+                this.run("bed-in-a-pit", this::neverUsesAWaterBucket);
+                this.run("walk-never-arrives", this::givesUpAWalkThatNeverArrives);
+                this.run(
+                        "walk-switches-beds", this::keepsThePlayersSettingsWhenTheWalkSwitchesBeds);
+                this.run("own-baritone-goal", this::leavesThePlayersBaritoneAlone);
+                this.run("goal-from-another-mod", this::keepsAGoalAnotherModSets);
+                this.run("stop-ends-the-walk", this::staysUpAfterStop);
+                this.run("mine-during-the-walk", this::letsThePlayerMineDuringTheWalk);
+                this.run("settings-file", this::keepsTheSettingsFileThePlayers);
+                this.run("own-chat-control", this::keepsThePlayersOwnChatControl);
+                this.run("screen-open", this::waitsWhileAScreenIsOpen);
+                this.run("spectator", this::doesNothingInSpectatorMode);
             } finally {
-                connection.close();
+                this.connection.close();
             }
         }
 
         // A singleplayer game pauses (Minecraft#isPaused) under the pause menu or an overlay.
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            server = singleplayer.getServer();
-            setUpServer();
-            run("walk-paused", this::keepsTheWalkThroughThePauseMenu);
-            run("walk-paused-overlay", this::keepsTheWalkThroughAPausingOverlay);
-            run("turn-paused-overlay", this::neverTurnsWhileAnOverlayPausesTheGame);
-            run("monster-wait-paused", this::keepsTheMonsterWaitThroughThePauseMenu);
-            run("stay-up-paused", this::staysUpThroughAPauseBeforeTheTimeArrives);
+            this.server = singleplayer.getServer();
+            this.setUpServer();
+            this.run("walk-paused", this::keepsTheWalkThroughThePauseMenu);
+            this.run("walk-paused-overlay", this::keepsTheWalkThroughAPausingOverlay);
+            this.run("turn-paused-overlay", this::neverTurnsWhileAnOverlayPausesTheGame);
+            this.run("monster-wait-paused", this::keepsTheMonsterWaitThroughThePauseMenu);
+            this.run("stay-up-paused", this::staysUpThroughAPauseBeforeTheTimeArrives);
         }
 
-        if (!failures.isEmpty()) {
+        if (!this.failures.isEmpty()) {
             throw new AssertionError(
-                    failures.size()
+                    this.failures.size()
                             + " safeguard step(s) failed:\n  "
-                            + String.join("\n  ", failures));
+                            + String.join("\n  ", this.failures));
         }
     }
 
     private void setUpServer() {
-        server.runOnServer(
+        this.server.runOnServer(
                 minecraftServer -> {
                     minecraftServer.setDifficulty(Difficulty.PEACEFUL, true);
-                    GameRules rules = minecraftServer.overworld().getGameRules();
+                    final GameRules rules = minecraftServer.overworld().getGameRules();
                     rules.set(GameRules.ADVANCE_TIME, false, minecraftServer);
                     rules.set(GameRules.ADVANCE_WEATHER, false, minecraftServer);
                     rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, minecraftServer);
                     // The monster steps summon their own: no other may spawn while they run.
                     rules.set(GameRules.SPAWN_MONSTERS, false, minecraftServer);
                 });
-        command("gamemode survival @a");
-        command("weather clear");
+        this.command("gamemode survival @a");
+        this.command("weather clear");
     }
 
     /** Runs one step; a failure is recorded, the player is put back in order, and the next runs. */
-    private void run(String id, Runnable step) {
+    private void run(final String id, final Runnable step) {
         try {
             step.run();
             System.out.println("[SAFEGUARD] " + id + ": passed");
         } catch (AssertionError e) {
-            String where =
+            final String where =
                     Arrays.stream(e.getStackTrace())
-                            .filter(frame -> frame.getClassName().equals(getClass().getName()))
+                            .filter(frame -> frame.getClassName().equals(this.getClass().getName()))
                             .findFirst()
                             .map(frame -> " (line " + frame.getLineNumber() + ")")
                             .orElse("");
-            failures.add(id + ": " + e.getMessage() + where);
+            this.failures.add(id + ": " + e.getMessage() + where);
             System.out.println("[SAFEGUARD] " + id + ": FAILED: " + e.getMessage() + where);
             ClientGameTestRecordingHud.log("FAILED: " + e.getMessage());
         } finally {
-            refusedBed = null;
-            refuseDoors.set(false);
-            context.getInput().releaseKey(options -> options.keyShift);
-            context.setScreen(() -> null);
-            context.runOnClient(
+            this.refusedBed = null;
+            this.refuseDoors.set(false);
+            this.context.getInput().releaseKey(options -> options.keyShift);
+            this.context.setScreen(() -> null);
+            this.context.runOnClient(
                     client -> {
                         client.options.keyShift.setDown(false);
                         client.setOverlay(null);
-                        sneakOnTurnFrom = null;
-                        watchedForWater = null;
+                        this.sneakOnTurnFrom = null;
+                        this.watchedForWater = null;
                         TimePacketHold.reset();
                         ChunkPacketHold.reset();
                         baritone().getPathingBehavior().cancelEverything();
                     });
-            server.runOnServer(
+            this.server.runOnServer(
                     minecraftServer -> minecraftServer.setDifficulty(Difficulty.PEACEFUL, true));
-            command("kill @e[type=minecraft:zombie]");
-            command("gamemode survival @a");
-            command("clear @a");
-            day();
+            this.command("kill @e[type=minecraft:zombie]");
+            this.command("gamemode survival @a");
+            this.command("clear @a");
+            this.day();
         }
     }
 
@@ -274,191 +277,193 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 "chat-reaches-the-server",
                 "Chat \"help me\", which starts with a Baritone command",
                 "The server gets the message: Baritone does not take it as a command");
-        serverChat.clear();
+        this.serverChat.clear();
         // What the chat screen sends (ChatScreen#handleChatInput), and where Baritone looks for
         // its commands (MixinClientPlayNetHandler#sendChatMessage in Baritone 1.17.0).
-        context.runOnClient(client -> client.player.connection.sendChat("help me"));
+        this.context.runOnClient(client -> client.player.connection.sendChat("help me"));
         try {
-            context.waitFor(client -> serverChat.contains("help me"), 40);
+            this.context.waitFor(client -> this.serverChat.contains("help me"), 40);
         } catch (AssertionError e) {
             throw new AssertionError(
                     "Expected the server to receive the chat message \"help me\", but it got "
-                            + serverChat);
+                            + this.serverChat);
         }
     }
 
     private void staysUpAfterLeavingTheBed() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "stays-up-after-leaving-the-bed",
                 "Midnight, a bed in reach; the player sleeps, then leaves the bed",
                 "Stays up for the rest of the night, and sleeps again the next night");
-        night();
-        leaveTheBed(bed);
-        assertStaysUp("in the " + STAY_UP_TICKS / 20 + " s after leaving the bed");
+        this.night();
+        this.leaveTheBed(bed);
+        this.assertStaysUp("in the " + STAY_UP_TICKS / 20 + " s after leaving the bed");
         ClientGameTestRecordingHud.log("Stayed up for " + STAY_UP_TICKS / 20 + " s");
-        visitTheNether();
+        this.visitTheNether();
         // The Overworld's time reaches the client 5 ticks after the level, as it can over a
         // network: until then the client sees day time 0, a morning.
-        context.runOnClient(client -> TimePacketHold.armForNextLevel(client.level, 5));
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        standAt(CENTRE, 180.0F);
-        assertStaysUp("after a trip to the Nether and back the same night");
-        reconnect();
-        assertStaysUp("after a reconnect the same night");
+        this.context.runOnClient(client -> TimePacketHold.armForNextLevel(client.level, 5));
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.standAt(CENTRE, 180.0F);
+        this.assertStaysUp("after a trip to the Nether and back the same night");
+        this.reconnect();
+        this.assertStaysUp("after a reconnect the same night");
         ClientGameTestRecordingHud.log("Still up after the Nether and a reconnect");
-        day();
-        night();
-        fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 2);
+        this.day();
+        this.night();
+        this.fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 2);
         ClientGameTestRecordingHud.log("Asleep again the next night");
     }
 
     private void sleepsInAnotherDimensionAfterStayingUp() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "stays-up-in-its-own-dimension",
                 "Midnight; the player leaves the bed, then goes to another dimension of the"
                         + " Overworld's type, with a bed in reach",
                 "Sleeps there: staying up holds only in the dimension where the player left the"
                         + " bed");
-        night();
-        leaveTheBed(bed);
-        assertStaysUp("after leaving the bed");
-        BlockPos otherBed = standInABox(SECOND_OVERWORLD, true);
-        fallAsleepIn(otherBed, SLEEP_TIMEOUT_TICKS);
+        this.night();
+        this.leaveTheBed(bed);
+        this.assertStaysUp("after leaving the bed");
+        final BlockPos otherBed = this.standInABox(SECOND_OVERWORLD, true);
+        this.fallAsleepIn(otherBed, SLEEP_TIMEOUT_TICKS);
     }
 
     private void staysUpUntilTheNextDayAnywhere() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "stay-up-ends-the-next-day",
                 "Midnight; the player leaves the bed, the next day and the next night pass while"
                         + " they are in the Nether, then they come back",
                 "Sleeps in the bed: the new day in the Nether ended staying up");
-        night();
-        leaveTheBed(bed);
-        assertStaysUp("after leaving the bed");
-        visitTheNether();
-        command("time set " + (MORNING + DAY_LENGTH));
-        context.waitFor(client -> client.level.getDayTime() == MORNING + DAY_LENGTH, 100);
-        context.waitTicks(5);
-        command("time set " + (MIDNIGHT + DAY_LENGTH));
-        context.waitFor(client -> client.level.getDayTime() == MIDNIGHT + DAY_LENGTH, 100);
-        standAt(CENTRE, 180.0F);
-        fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
+        this.night();
+        this.leaveTheBed(bed);
+        this.assertStaysUp("after leaving the bed");
+        this.visitTheNether();
+        this.command("time set " + (MORNING + DAY_LENGTH));
+        this.context.waitFor(client -> client.level.getDayTime() == MORNING + DAY_LENGTH, 100);
+        this.context.waitTicks(5);
+        this.command("time set " + (MIDNIGHT + DAY_LENGTH));
+        this.context.waitFor(client -> client.level.getDayTime() == MIDNIGHT + DAY_LENGTH, 100);
+        this.standAt(CENTRE, 180.0F);
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
     }
 
     private void sleepsInAnotherWorldAfterStayingUp() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "stays-up-in-its-own-world",
                 "Midnight; the player leaves the bed, then joins the server under another address,"
                         + " which the mod takes for another world",
                 "Sleeps there: staying up holds only in the world where the player left the bed");
-        night();
-        leaveTheBed(bed);
-        assertStaysUp("after leaving the bed");
-        connection.close();
-        int port = dedicated.computeOnServer(minecraftServer -> minecraftServer.getPort());
+        this.night();
+        this.leaveTheBed(bed);
+        this.assertStaysUp("after leaving the bed");
+        this.connection.close();
+        final int port =
+                this.dedicated.computeOnServer(minecraftServer -> minecraftServer.getPort());
         try {
-            joinAs("127.0.0.1:" + port);
-            fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
+            this.joinAs("127.0.0.1:" + port);
+            this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
         } finally {
-            leaveTheServer();
-            connection = dedicated.connect();
+            this.leaveTheServer();
+            this.connection = this.dedicated.connect();
         }
     }
 
     private void waitsWhileSneakingWithBlocks() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
-        command("item replace entity @a hotbar.0 with minecraft:oak_planks 64");
-        context.getInput().holdKey(options -> options.keyShift);
-        context.waitFor(client -> client.player.isShiftKeyDown(), 20);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
+        this.command("item replace entity @a hotbar.0 with minecraft:oak_planks 64");
+        this.context.getInput().holdKey(options -> options.keyShift);
+        this.context.waitFor(client -> client.player.isShiftKeyDown(), 20);
         step(
                 "sneaking-with-blocks",
                 "Midnight, a bed in reach; the player sneaks with planks in hand",
                 "Does nothing while the player sneaks, then sleeps once they stop");
-        float[] view = view();
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        night();
-        context.waitTicks(WATCH_TICKS);
-        assertNoBedUse("while sneaking with planks");
-        assertViewStill(view, "while sneaking with planks");
-        assertNothingPlacedOn(bed, "while sneaking");
-        context.getInput().releaseKey(options -> options.keyShift);
-        fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
+        final float[] view = this.view();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.night();
+        this.context.waitTicks(WATCH_TICKS);
+        this.assertNoBedUse("while sneaking with planks");
+        this.assertViewStill(view, "while sneaking with planks");
+        this.assertNothingPlacedOn(bed, "while sneaking");
+        this.context.getInput().releaseKey(options -> options.keyShift);
+        this.fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
     }
 
     private void givesUpABedTheCrosshairCannotReach() {
-        day();
-        buildStage();
+        this.day();
+        this.buildStage();
         // Under the floor the player stands on: in vanilla reach, but the floor is in the way.
-        BlockPos underTheFloor = CENTRE.offset(0, -2, 0);
-        BlockPos open = CENTRE.offset(0, 0, 8);
-        placeBed(underTheFloor);
-        placeBed(open);
-        standAt(CENTRE, 180.0F);
+        final BlockPos underTheFloor = CENTRE.offset(0, -2, 0);
+        final BlockPos open = CENTRE.offset(0, 0, 8);
+        this.placeBed(underTheFloor);
+        this.placeBed(open);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "bed-under-the-floor",
                 "Midnight, the nearest bed under the floor, an open bed 8 blocks away",
                 "Tries the bed under the floor "
                         + AutoSleeper.TRIES_PER_BED
                         + " times, says so once, then sleeps in the open bed");
-        modMessages.clear();
-        serverBedUses.clear();
-        night();
-        fallAsleepIn(open, SLEEP_TIMEOUT_TICKS);
-        assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, underTheFloor);
-        if (serverBedUses.contains(underTheFloor)) {
+        this.modMessages.clear();
+        this.serverBedUses.clear();
+        this.night();
+        this.fallAsleepIn(open, SLEEP_TIMEOUT_TICKS);
+        this.assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, underTheFloor);
+        if (this.serverBedUses.contains(underTheFloor)) {
             throw new AssertionError("Expected no use of the bed under the floor.");
         }
         ClientGameTestRecordingHud.log("Left the bed under the floor, asleep in the open bed");
     }
 
     private void neverUsesABedTheCrosshairFallsShortOf() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE;
-        placeBed(bed);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE;
+        this.placeBed(bed);
         // Feet 2 blocks above the bed and (3, 2.5) away from its head: in the mod's reach, but the
         // block interaction range (4.5) ends above the bed, inside the bed's block. The game's pick
         // then returns a miss that carries the bed's position (BlockGetter.java:85).
-        server.runOnServer(
+        this.server.runOnServer(
                 minecraftServer -> {
-                    ServerLevel level = minecraftServer.overworld();
+                    final ServerLevel level = minecraftServer.overworld();
                     level.setBlockAndUpdate(bed.offset(3, 1, 2), Blocks.STONE.defaultBlockState());
                     level.setBlockAndUpdate(bed.offset(3, 1, 3), Blocks.STONE.defaultBlockState());
                 });
-        Vec3 feet = new Vec3(bed.getX() + 3.5D, Y + 2.0D, bed.getZ() + 3.0D);
-        teleport(feet, 0.0F);
-        String geometry =
-                context.computeOnClient(
+        final Vec3 feet = new Vec3(bed.getX() + 3.5D, Y + 2.0D, bed.getZ() + 3.0D);
+        this.teleport(feet, 0.0F);
+        final String geometry =
+                this.context.computeOnClient(
                         client -> {
-                            Vec3 centre = Vec3.atCenterOf(bed);
-                            double toCentre = client.player.getEyePosition().distanceTo(centre);
-                            boolean inReach = AutoSleeper.inReach(client.player, bed);
+                            final Vec3 centre = Vec3.atCenterOf(bed);
+                            final double toCentre =
+                                    client.player.getEyePosition().distanceTo(centre);
+                            final boolean inReach = AutoSleeper.inReach(client.player, bed);
                             return inReach && toCentre > client.player.blockInteractionRange()
                                     ? null
                                     : "in reach " + inReach + ", eye to centre " + toCentre;
@@ -472,41 +477,41 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 "Never uses it: the pick ends short of the bed; after "
                         + AutoSleeper.TRIES_PER_BED
                         + " tries it leaves the view alone");
-        modMessages.clear();
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        night();
-        context.waitTicks(WATCH_TICKS);
-        if (clientBedUses.get() != 0 || !serverBedUses.isEmpty()) {
+        this.modMessages.clear();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.night();
+        this.context.waitTicks(WATCH_TICKS);
+        if (this.clientBedUses.get() != 0 || !this.serverBedUses.isEmpty()) {
             throw new AssertionError(
                     "Expected no bed use with the crosshair short of the bed, but the client sent "
-                            + clientBedUses.get()
+                            + this.clientBedUses.get()
                             + " and the server saw "
-                            + serverBedUses.size());
+                            + this.serverBedUses.size());
         }
-        assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, bed);
+        this.assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, bed);
         // Given up: the view the player turns to now stays there.
-        context.runOnClient(
+        this.context.runOnClient(
                 client -> {
                     client.player.setYRot(90.0F);
                     client.player.setXRot(0.0F);
                 });
-        float[] away = view();
-        context.waitTicks(WATCH_TICKS);
-        assertViewStill(away, "after the bed was given up");
+        final float[] away = this.view();
+        this.context.waitTicks(WATCH_TICKS);
+        this.assertViewStill(away, "after the bed was given up");
     }
 
     private void neverUsesAWaterBucket() {
-        day();
-        buildStage();
+        this.day();
+        this.buildStage();
         // A shaft 6 blocks deep, 2x2, with a bed at its bottom: only a water-bucket fall gets
         // there. The open bed is farther away.
-        BlockPos pitBed = CENTRE.offset(-1, -6, 3);
-        BlockPos open = CENTRE.offset(9, 0, 0);
-        List<BlockPos> shaft = new ArrayList<>();
-        server.runOnServer(
+        final BlockPos pitBed = CENTRE.offset(-1, -6, 3);
+        final BlockPos open = CENTRE.offset(9, 0, 0);
+        final List<BlockPos> shaft = new ArrayList<>();
+        this.server.runOnServer(
                 minecraftServer -> {
-                    ServerLevel level = minecraftServer.overworld();
+                    final ServerLevel level = minecraftServer.overworld();
                     for (BlockPos pos :
                             BlockPos.betweenClosed(
                                     CENTRE.offset(-3, -7, 0), CENTRE.offset(2, -1, 5))) {
@@ -522,49 +527,50 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 BlockPos.betweenClosed(CENTRE.offset(-1, -6, 2), CENTRE.offset(0, 0, 3))) {
             shaft.add(pos.immutable());
         }
-        placeBed(pitBed);
-        placeBed(open);
-        standAt(CENTRE, 0.0F);
-        command("item replace entity @a hotbar.0 with minecraft:water_bucket");
-        context.waitFor(client -> !client.player.getMainHandItem().isEmpty(), 20);
+        this.placeBed(pitBed);
+        this.placeBed(open);
+        this.standAt(CENTRE, 0.0F);
+        this.command("item replace entity @a hotbar.0 with minecraft:water_bucket");
+        this.context.waitFor(client -> !client.player.getMainHandItem().isEmpty(), 20);
         step(
                 "bed-in-a-pit",
                 "Midnight, the nearest bed 6 blocks down a shaft, a water bucket in hand",
                 "Never falls in with the bucket: says the bed is out of reach, sleeps in the open bed");
-        modMessages.clear();
-        context.runOnClient(
+        this.modMessages.clear();
+        this.context.runOnClient(
                 client -> {
-                    watchedForWater = shaft;
-                    waterSeen = false;
+                    this.watchedForWater = shaft;
+                    this.waterSeen = false;
                 });
-        night();
-        fallAsleepIn(open, SLEEP_TIMEOUT_TICKS);
-        boolean water = context.computeOnClient(client -> waterSeen);
+        this.night();
+        this.fallAsleepIn(open, SLEEP_TIMEOUT_TICKS);
+        final boolean water = this.context.computeOnClient(client -> this.waterSeen);
         if (water) {
             throw new AssertionError("Expected no water in the shaft, but Baritone placed some.");
         }
-        float health = context.computeOnClient(client -> client.player.getHealth());
-        float maxHealth = context.computeOnClient(client -> client.player.getMaxHealth());
+        final float health = this.context.computeOnClient(client -> client.player.getHealth());
+        final float maxHealth =
+                this.context.computeOnClient(client -> client.player.getMaxHealth());
         if (health < maxHealth) {
             throw new AssertionError("Expected full health, but the player has " + health + ".");
         }
-        assertToldOnce(AutoSleeper.BED_UNREACHABLE_MESSAGE, pitBed);
+        this.assertToldOnce(AutoSleeper.BED_UNREACHABLE_MESSAGE, pitBed);
     }
 
     private void leavesThePlayersBaritoneAlone() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 7);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 7);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "own-baritone-goal",
                 "The player's own Baritone goal set by day, then nightfall",
                 "Keeps the player's goal and settings, and changes the settings only for its own walk");
-        assertSettings(true, "by day, before any walk");
-        BlockPos goalPos = CENTRE.offset(-8, 0, 0);
-        Goal playersGoal =
-                context.computeOnClient(
+        this.assertSettings(true, "by day, before any walk");
+        final BlockPos goalPos = CENTRE.offset(-8, 0, 0);
+        final Goal playersGoal =
+                this.context.computeOnClient(
                         client -> {
                             baritone()
                                     .getCommandManager()
@@ -580,114 +586,115 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         if (playersGoal == null) {
             throw new AssertionError("Baritone's goal command set no goal.");
         }
-        night();
-        context.waitTicks(WATCH_TICKS);
-        assertGoal(playersGoal, "at night");
-        day();
-        context.waitTicks(5);
-        assertGoal(playersGoal, "at daybreak");
-        context.runOnClient(client -> baritone().getCommandManager().execute("stop"));
-        context.waitFor(client -> baritone().getCustomGoalProcess().getGoal() == null, 20);
+        this.night();
+        this.context.waitTicks(WATCH_TICKS);
+        this.assertGoal(playersGoal, "at night");
+        this.day();
+        this.context.waitTicks(5);
+        this.assertGoal(playersGoal, "at daybreak");
+        this.context.runOnClient(client -> baritone().getCommandManager().execute("stop"));
+        this.context.waitFor(client -> baritone().getCustomGoalProcess().getGoal() == null, 20);
 
-        night();
-        context.waitFor(client -> baritone().getCustomGoalProcess().isActive(), 10);
-        assertSettings(false, "during AutoSleep's walk");
-        fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
-        assertSettings(true, "after AutoSleep's walk ended in bed");
+        this.night();
+        this.context.waitFor(client -> baritone().getCustomGoalProcess().isActive(), 10);
+        this.assertSettings(false, "during AutoSleep's walk");
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
+        this.assertSettings(true, "after AutoSleep's walk ended in bed");
     }
 
     private void waitsWhileAScreenIsOpen() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
-        context.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
+        this.context.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
         step(
                 "screen-open",
                 "Midnight, a bed in reach, the inventory open",
                 "Does nothing while the inventory is open, then sleeps once it is closed");
-        float[] view = view();
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        night();
-        context.waitTicks(WATCH_TICKS);
-        assertNoBedUse("while the inventory is open");
-        assertViewStill(view, "while the inventory is open");
-        context.setScreen(() -> null);
-        fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
+        final float[] view = this.view();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.night();
+        this.context.waitTicks(WATCH_TICKS);
+        this.assertNoBedUse("while the inventory is open");
+        this.assertViewStill(view, "while the inventory is open");
+        this.context.setScreen(() -> null);
+        this.fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
     }
 
     private void doesNothingInSpectatorMode() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        command("gamemode spectator @a");
-        context.waitFor(client -> client.player.isSpectator(), 40);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.command("gamemode spectator @a");
+        this.context.waitFor(client -> client.player.isSpectator(), 40);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "spectator",
                 "Midnight, a bed in reach, the player in spectator mode",
                 "Does nothing in spectator mode, then sleeps once back in survival");
-        float[] view = view();
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        night();
-        context.waitTicks(WATCH_TICKS);
-        assertNoBedUse("in spectator mode");
-        assertViewStill(view, "in spectator mode");
-        command("gamemode survival @a");
-        fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
+        final float[] view = this.view();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.night();
+        this.context.waitTicks(WATCH_TICKS);
+        this.assertNoBedUse("in spectator mode");
+        this.assertViewStill(view, "in spectator mode");
+        this.command("gamemode survival @a");
+        this.fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
     }
 
     private void neverClicksWhenSneakingStartsAtTheTurn() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
-        command("item replace entity @a hotbar.0 with minecraft:oak_planks 64");
-        context.waitFor(client -> !client.player.getMainHandItem().isEmpty(), 20);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
+        this.command("item replace entity @a hotbar.0 with minecraft:oak_planks 64");
+        this.context.waitFor(client -> !client.player.getMainHandItem().isEmpty(), 20);
         step(
                 "sneak-before-the-click",
                 "Midnight, a bed in reach, planks in hand; the player starts sneaking on the tick"
                         + " the view turns to the bed",
                 "No click on the next tick or while sneaking, nothing placed on the bed; sleeps"
                         + " once they stop");
-        float[] view = view();
-        context.runOnClient(client -> sneakOnTurnFrom = view);
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        night();
-        context.waitFor(client -> sneakOnTurnFrom == null, AutoSleeper.RETRY_INTERVAL_TICKS);
-        context.waitTicks(WATCH_TICKS);
-        assertNoBedUse("after sneaking started on the tick of the turn");
-        assertNothingPlacedOn(bed, "after sneaking started on the tick of the turn");
-        context.runOnClient(client -> client.options.keyShift.setDown(false));
-        fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
+        final float[] view = this.view();
+        this.context.runOnClient(client -> this.sneakOnTurnFrom = view);
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.night();
+        this.context.waitFor(
+                client -> this.sneakOnTurnFrom == null, AutoSleeper.RETRY_INTERVAL_TICKS);
+        this.context.waitTicks(WATCH_TICKS);
+        this.assertNoBedUse("after sneaking started on the tick of the turn");
+        this.assertNothingPlacedOn(bed, "after sneaking started on the tick of the turn");
+        this.context.runOnClient(client -> client.options.keyShift.setDown(false));
+        this.fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
     }
 
     private void givesUpABedTheServerRefuses() {
-        day();
-        buildStage();
-        BlockPos refused = CENTRE.offset(0, 0, 3);
-        BlockPos other = CENTRE.offset(0, 0, -8);
-        placeBed(refused);
-        placeBed(other);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos refused = CENTRE.offset(0, 0, 3);
+        final BlockPos other = CENTRE.offset(0, 0, -8);
+        this.placeBed(refused);
+        this.placeBed(other);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "server-refuses-the-bed",
                 "Midnight, a bed in reach the server refuses, another bed 8 blocks away",
                 "Uses the refused bed "
                         + AutoSleeper.TRIES_PER_BED
                         + " times, says so once, then sleeps in the other bed");
-        modMessages.clear();
-        serverBedUses.clear();
-        refusedBed = refused;
-        night();
-        fallAsleepIn(other, SLEEP_TIMEOUT_TICKS);
-        long uses = serverBedUses.stream().filter(refused::equals).count();
+        this.modMessages.clear();
+        this.serverBedUses.clear();
+        this.refusedBed = refused;
+        this.night();
+        this.fallAsleepIn(other, SLEEP_TIMEOUT_TICKS);
+        final long uses = this.serverBedUses.stream().filter(refused::equals).count();
         if (uses != AutoSleeper.TRIES_PER_BED) {
             throw new AssertionError(
                     "Expected "
@@ -695,24 +702,26 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                             + " uses of the refused bed, but the server saw "
                             + uses);
         }
-        assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, refused);
+        this.assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, refused);
     }
 
     /** The near bed (in reach) with a monster beside it, and a far bed 11 blocks away. */
     private record MonsterStage(BlockPos near, BlockPos far) {}
 
     private MonsterStage buildMonsterStage() {
-        day();
-        buildStage();
-        MonsterStage stage = new MonsterStage(CENTRE.offset(0, 0, 3), CENTRE.offset(0, 0, -11));
-        placeBed(stage.near());
-        placeBed(stage.far());
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final MonsterStage stage =
+                new MonsterStage(CENTRE.offset(0, 0, 3), CENTRE.offset(0, 0, -11));
+        this.placeBed(stage.near());
+        this.placeBed(stage.far());
+        this.standAt(CENTRE, 180.0F);
         // Within the 8 x 5 x 8 blocks around the near bed that ServerPlayer#startSleepInBed checks
         // (ServerPlayer.java:1203-1214 in 1.21.11), far from the other bed.
-        Vec3 monster = Vec3.atBottomCenterOf(CENTRE.offset(3, 0, 6));
-        server.runOnServer(minecraftServer -> minecraftServer.setDifficulty(Difficulty.EASY, true));
-        command(
+        final Vec3 monster = Vec3.atBottomCenterOf(CENTRE.offset(3, 0, 6));
+        this.server.runOnServer(
+                minecraftServer -> minecraftServer.setDifficulty(Difficulty.EASY, true));
+        this.command(
                 "summon minecraft:zombie "
                         + monster.x
                         + " "
@@ -720,57 +729,57 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                         + " "
                         + monster.z
                         + " {NoAI:1b,PersistenceRequired:1b,Silent:1b}");
-        context.waitFor(
+        this.context.waitFor(
                 client ->
                         !client.level
                                 .getEntitiesOfClass(
                                         Zombie.class, new AABB(stage.near()).inflate(8.0D))
                                 .isEmpty(),
                 100);
-        modMessages.clear();
-        serverBedUses.clear();
-        clientBedUses.set(0);
+        this.modMessages.clear();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
         return stage;
     }
 
     /** Night falls; waits for the first use of the near bed, which the server refuses. */
-    private void waitForTheFirstRefusal(MonsterStage stage) {
-        night();
-        context.waitFor(client -> serverBedUses.contains(stage.near()), 100);
-        context.waitTicks(5);
+    private void waitForTheFirstRefusal(final MonsterStage stage) {
+        this.night();
+        this.context.waitFor(client -> this.serverBedUses.contains(stage.near()), 100);
+        this.context.waitTicks(5);
     }
 
     private void keepsToABedWithMonstersNearby() {
-        MonsterStage stage = buildMonsterStage();
+        final MonsterStage stage = this.buildMonsterStage();
         step(
                 "monsters-nearby",
                 "Midnight, a bed in reach with a monster beside it, another bed 11 blocks away",
                 "Tries the first bed, which has the respawn point now, every "
                         + AutoSleeper.NOT_SAFE_RETRY_TICKS / 20
                         + " s and never the other; sleeps once the monster is gone");
-        waitForTheFirstRefusal(stage);
-        serverBedUses.clear();
-        int watch = AutoSleeper.NOT_SAFE_RETRY_TICKS * 2 + 10;
-        context.waitTicks(watch);
-        long nearUses = serverBedUses.stream().filter(stage.near()::equals).count();
+        this.waitForTheFirstRefusal(stage);
+        this.serverBedUses.clear();
+        final int watch = AutoSleeper.NOT_SAFE_RETRY_TICKS * 2 + 10;
+        this.context.waitTicks(watch);
+        final long nearUses = this.serverBedUses.stream().filter(stage.near()::equals).count();
         if (nearUses < 1
                 || nearUses > 2
-                || serverBedUses.contains(stage.far())
-                || !modMessages.isEmpty()) {
+                || this.serverBedUses.contains(stage.far())
+                || !this.modMessages.isEmpty()) {
             throw new AssertionError(
                     "Expected the bed with the monster beside it tried once or twice in "
                             + watch
                             + " ticks, the other bed never and no message, but the server saw "
-                            + serverBedUses
+                            + this.serverBedUses
                             + " and the mod said "
-                            + modMessages.stream().map(TranslatableContents::getKey).toList());
+                            + this.modMessages.stream().map(TranslatableContents::getKey).toList());
         }
-        command("kill @e[type=minecraft:zombie]");
-        fallAsleepIn(stage.near(), SLEEP_TIMEOUT_TICKS);
+        this.command("kill @e[type=minecraft:zombie]");
+        this.fallAsleepIn(stage.near(), SLEEP_TIMEOUT_TICKS);
     }
 
     private void givesUpABedAMonsterNeverLeaves() {
-        MonsterStage stage = buildMonsterStage();
+        final MonsterStage stage = this.buildMonsterStage();
         step(
                 "monster-stays",
                 "Midnight, a bed in reach with a monster beside it that never leaves; the player"
@@ -778,34 +787,35 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 "Gives the bed up after "
                         + AutoSleeper.NOT_SAFE_GIVE_UP_TICKS / 20
                         + " s, open inventory included, says so once, uses no other bed");
-        waitForTheFirstRefusal(stage);
+        this.waitForTheFirstRefusal(stage);
         // On a server the world runs behind a screen, so the monster could have left.
-        context.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
-        context.waitTicks(AutoSleeper.NOT_SAFE_GIVE_UP_TICKS + 20);
-        context.setScreen(() -> null);
-        assertToldOnce(AutoSleeper.BED_NOT_SAFE_MESSAGE, stage.near());
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        context.waitTicks(AutoSleeper.NOT_SAFE_RETRY_TICKS * 2);
-        assertNoBedUse("after the bed was given up");
+        this.context.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
+        this.context.waitTicks(AutoSleeper.NOT_SAFE_GIVE_UP_TICKS + 20);
+        this.context.setScreen(() -> null);
+        this.assertToldOnce(AutoSleeper.BED_NOT_SAFE_MESSAGE, stage.near());
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.context.waitTicks(AutoSleeper.NOT_SAFE_RETRY_TICKS * 2);
+        this.assertNoBedUse("after the bed was given up");
     }
 
     private void neverWalksBackToAMonstersBed() {
-        MonsterStage stage = buildMonsterStage();
+        final MonsterStage stage = this.buildMonsterStage();
         step(
                 "monster-walk-away",
                 "Midnight, a bed in reach with a monster beside it; after the first refusal the"
                         + " player moves 11 blocks away",
                 "Never walks the player back to that bed, and uses no other");
-        waitForTheFirstRefusal(stage);
-        BlockPos away = CENTRE.offset(-6, 0, -6);
-        standAt(away, 180.0F);
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        context.waitTicks(AutoSleeper.NOT_SAFE_RETRY_TICKS * 2);
-        boolean walking =
-                context.computeOnClient(client -> baritone().getCustomGoalProcess().isActive());
-        BlockPos at = context.computeOnClient(client -> client.player.blockPosition());
+        this.waitForTheFirstRefusal(stage);
+        final BlockPos away = CENTRE.offset(-6, 0, -6);
+        this.standAt(away, 180.0F);
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.context.waitTicks(AutoSleeper.NOT_SAFE_RETRY_TICKS * 2);
+        final boolean walking =
+                this.context.computeOnClient(
+                        client -> baritone().getCustomGoalProcess().isActive());
+        final BlockPos at = this.context.computeOnClient(client -> client.player.blockPosition());
         if (walking || !at.equals(away)) {
             throw new AssertionError(
                     "Expected the player left where they moved to, at "
@@ -814,112 +824,112 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                             + at.toShortString()
                             + (walking ? " and Baritone walks" : ""));
         }
-        assertNoBedUse("after the player moved away");
+        this.assertNoBedUse("after the player moved away");
     }
 
     private void stopsAtAMonstersBedOnStop() {
-        MonsterStage stage = buildMonsterStage();
+        final MonsterStage stage = this.buildMonsterStage();
         step(
                 "monster-stop",
                 "Midnight, a bed in reach with a monster beside it; after the first refusal the"
                         + " player types #stop, then #help",
                 "Stops for the night, says so once");
-        waitForTheFirstRefusal(stage);
-        playerCommand("#stop");
-        playerCommand("#help");
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        context.waitTicks(AutoSleeper.NOT_SAFE_RETRY_TICKS * 2);
-        assertNoBedUse("after #stop");
-        assertToldOnce(AutoSleeper.STOPPED_MESSAGE);
+        this.waitForTheFirstRefusal(stage);
+        this.playerCommand("#stop");
+        this.playerCommand("#help");
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.context.waitTicks(AutoSleeper.NOT_SAFE_RETRY_TICKS * 2);
+        this.assertNoBedUse("after #stop");
+        this.assertToldOnce(AutoSleeper.STOPPED_MESSAGE);
     }
 
     private void keepsToAMonstersBedAcrossAReconnect() {
-        MonsterStage stage = buildMonsterStage();
+        final MonsterStage stage = this.buildMonsterStage();
         step(
                 "monster-reconnect",
                 "Midnight, a bed in reach with a monster beside it; after the first refusal the"
                         + " player moves 5 blocks from the other bed, reconnects (the first bed's"
                         + " chunk arriving 3 s after the rest), then goes to the Nether and back",
                 "Uses no other bed that night, and the other bed the next night");
-        waitForTheFirstRefusal(stage);
-        BlockPos nearTheOther = CENTRE.offset(0, 0, -6);
-        standAt(nearTheOther, 180.0F);
+        this.waitForTheFirstRefusal(stage);
+        final BlockPos nearTheOther = CENTRE.offset(0, 0, -6);
+        this.standAt(nearTheOther, 180.0F);
         // Until that chunk arrives, the client reads air where the first bed is.
-        context.runOnClient(
+        this.context.runOnClient(
                 client ->
                         ChunkPacketHold.armForNextLevel(
                                 client.level, new ChunkPos(stage.near()), 60));
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        reconnect();
-        assertStaysUp("after a reconnect");
-        visitTheNether();
-        standAt(nearTheOther, 180.0F);
-        assertStaysUp("after a trip to the Nether and back");
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.reconnect();
+        this.assertStaysUp("after a reconnect");
+        this.visitTheNether();
+        this.standAt(nearTheOther, 180.0F);
+        this.assertStaysUp("after a trip to the Nether and back");
         ClientGameTestRecordingHud.log("No other bed after a reconnect and the Nether");
-        day();
-        night();
-        fallAsleepIn(stage.far(), SLEEP_TIMEOUT_TICKS);
+        this.day();
+        this.night();
+        this.fallAsleepIn(stage.far(), SLEEP_TIMEOUT_TICKS);
     }
 
     private void usesNoBedElsewhereAfterAMonstersBed() {
-        MonsterStage stage = buildMonsterStage();
+        final MonsterStage stage = this.buildMonsterStage();
         step(
                 "monster-other-dimension",
                 "Midnight, a bed in reach with a monster beside it; after the first refusal the"
                         + " player goes to another dimension of the Overworld's type, with a bed in"
                         + " reach",
                 "Uses no bed there: the first bed has the respawn point");
-        waitForTheFirstRefusal(stage);
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        standInABox(SECOND_OVERWORLD, true);
-        assertStaysUp("in the other dimension");
+        this.waitForTheFirstRefusal(stage);
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.standInABox(SECOND_OVERWORLD, true);
+        this.assertStaysUp("in the other dimension");
     }
 
     private void forgetsAMonstersBedOnceItIsGone() {
-        MonsterStage stage = buildMonsterStage();
+        final MonsterStage stage = this.buildMonsterStage();
         step(
                 "monster-bed-broken",
                 "Midnight, a bed in reach with a monster beside it; after the first refusal that"
                         + " bed is broken",
                 "Sleeps in the other bed");
-        waitForTheFirstRefusal(stage);
-        server.runOnServer(
+        this.waitForTheFirstRefusal(stage);
+        this.server.runOnServer(
                 minecraftServer -> {
-                    ServerLevel level = minecraftServer.overworld();
+                    final ServerLevel level = minecraftServer.overworld();
                     level.setBlock(stage.near(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                     level.setBlock(
                             stage.near().relative(Direction.NORTH),
                             Blocks.AIR.defaultBlockState(),
                             Block.UPDATE_ALL);
                 });
-        fallAsleepIn(stage.far(), SLEEP_TIMEOUT_TICKS);
+        this.fallAsleepIn(stage.far(), SLEEP_TIMEOUT_TICKS);
     }
 
     private void givesUpAWalkThatNeverArrives() {
-        day();
-        buildStage();
+        this.day();
+        this.buildStage();
         // A closed stone room whose oak door the server refuses to open, as spawn protection or a
         // claim plugin does: Baritone has a path, but the walk never arrives.
-        BlockPos door = CENTRE;
-        BlockPos roomBed = CENTRE.offset(0, 0, 6);
-        BlockPos open = CENTRE.offset(12, 0, -6);
-        server.runOnServer(
+        final BlockPos door = CENTRE;
+        final BlockPos roomBed = CENTRE.offset(0, 0, 6);
+        final BlockPos open = CENTRE.offset(12, 0, -6);
+        this.server.runOnServer(
                 minecraftServer -> {
-                    ServerLevel level = minecraftServer.overworld();
+                    final ServerLevel level = minecraftServer.overworld();
                     for (BlockPos pos :
                             BlockPos.betweenClosed(
                                     CENTRE.offset(-3, 0, 0), CENTRE.offset(3, 3, 8))) {
-                        int dx = pos.getX() - CENTRE.getX();
-                        int dz = pos.getZ() - CENTRE.getZ();
+                        final int dx = pos.getX() - CENTRE.getX();
+                        final int dz = pos.getZ() - CENTRE.getZ();
                         if (Math.abs(dx) == 3 || dz == 0 || dz == 8 || pos.getY() == Y + 3) {
                             level.setBlock(
                                     pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
                         }
                     }
-                    BlockState doorState =
+                    final BlockState doorState =
                             Blocks.OAK_DOOR
                                     .defaultBlockState()
                                     .setValue(DoorBlock.FACING, Direction.NORTH);
@@ -932,10 +942,10 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                             doorState.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER),
                             Block.UPDATE_CLIENTS);
                 });
-        placeBed(roomBed);
-        placeBed(open);
-        standAt(CENTRE.offset(0, 0, -6), 180.0F);
-        context.waitFor(
+        this.placeBed(roomBed);
+        this.placeBed(open);
+        this.standAt(CENTRE.offset(0, 0, -6), 180.0F);
+        this.context.waitFor(
                 client -> client.level.getBlockState(door).getBlock() instanceof DoorBlock, 100);
         step(
                 "walk-never-arrives",
@@ -944,62 +954,64 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 "Gives the room bed up after "
                         + AutoSleeper.WALK_DEADLINE_TICKS / 20
                         + " s, says so once, then sleeps in the open bed");
-        modMessages.clear();
-        refusedDoorUses.set(0);
-        refuseDoors.set(true);
-        night();
-        fallAsleepIn(open, AutoSleeper.WALK_DEADLINE_TICKS + SLEEP_TIMEOUT_TICKS);
-        if (refusedDoorUses.get() == 0) {
+        this.modMessages.clear();
+        this.refusedDoorUses.set(0);
+        this.refuseDoors.set(true);
+        this.night();
+        this.fallAsleepIn(open, AutoSleeper.WALK_DEADLINE_TICKS + SLEEP_TIMEOUT_TICKS);
+        if (this.refusedDoorUses.get() == 0) {
             throw new AssertionError("Expected the server to refuse the door at least once.");
         }
-        assertToldOnce(AutoSleeper.BED_UNREACHABLE_MESSAGE, roomBed);
+        this.assertToldOnce(AutoSleeper.BED_UNREACHABLE_MESSAGE, roomBed);
     }
 
     private void keepsThePlayersSettingsWhenTheWalkSwitchesBeds() {
-        day();
-        buildStage();
-        BlockPos far = CENTRE.offset(0, 0, 12);
+        this.day();
+        this.buildStage();
+        final BlockPos far = CENTRE.offset(0, 0, 12);
         // Beside the path to the far bed, never in reach of it: the walk has to switch.
-        BlockPos near = CENTRE.offset(4, 0, 6);
-        placeBed(far);
-        standAt(CENTRE, 180.0F);
+        final BlockPos near = CENTRE.offset(4, 0, 6);
+        this.placeBed(far);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "walk-switches-beds",
                 "Midnight, a bed 12 blocks away; once the walk starts, a nearer bed appears beside"
                         + " the path",
                 "Walks to the nearer bed and gives the player's own Baritone settings back once"
                         + " asleep in it");
-        assertSettings(true, "by day");
-        night();
-        waitForTheWalk();
-        placeBed(near);
-        fallAsleepIn(near, SLEEP_TIMEOUT_TICKS);
-        assertSettings(true, "after the walk switched beds and ended in bed");
+        this.assertSettings(true, "by day");
+        this.night();
+        this.waitForTheWalk();
+        this.placeBed(near);
+        this.fallAsleepIn(near, SLEEP_TIMEOUT_TICKS);
+        this.assertSettings(true, "after the walk switched beds and ended in bed");
     }
 
     private void keepsAGoalAnotherModSets() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 10);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 10);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "goal-from-another-mod",
                 "Midnight; during the mod's walk another mod sends Baritone elsewhere through its API",
                 "Leaves that walk alone: the player arrives there");
-        night();
-        waitForTheWalk();
-        BlockPos elsewhere = CENTRE.offset(-8, 0, 0);
-        context.runOnClient(
+        this.night();
+        this.waitForTheWalk();
+        final BlockPos elsewhere = CENTRE.offset(-8, 0, 0);
+        this.context.runOnClient(
                 client ->
                         baritone().getCustomGoalProcess().setGoalAndPath(new GoalBlock(elsewhere)));
         try {
-            context.waitFor(
+            this.context.waitFor(
                     client -> client.player.blockPosition().equals(elsewhere), SLEEP_TIMEOUT_TICKS);
         } catch (AssertionError e) {
-            BlockPos at = context.computeOnClient(client -> client.player.blockPosition());
-            Goal goal =
-                    context.computeOnClient(client -> baritone().getCustomGoalProcess().getGoal());
+            final BlockPos at =
+                    this.context.computeOnClient(client -> client.player.blockPosition());
+            final Goal goal =
+                    this.context.computeOnClient(
+                            client -> baritone().getCustomGoalProcess().getGoal());
             throw new AssertionError(
                     "Expected the other mod's walk to reach "
                             + elsewhere.toShortString()
@@ -1011,58 +1023,60 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
     }
 
     private void staysUpAfterStop() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 8);
-        BlockPos other = CENTRE.offset(0, 0, -12);
-        placeBed(bed);
-        placeBed(other);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 8);
+        final BlockPos other = CENTRE.offset(0, 0, -12);
+        this.placeBed(bed);
+        this.placeBed(other);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "stop-ends-the-walk",
                 "Midnight, two beds out of reach; the player types #stop during the walk to the"
                         + " nearer one",
                 "Stops, says so once, gives the player's settings back, uses no bed for the rest of"
                         + " the night, and sleeps the next night");
-        modMessages.clear();
-        night();
-        waitForTheWalk();
-        playerCommand("#stop");
-        assertSettings(true, "after #stop");
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        context.waitTicks(WATCH_TICKS * 3);
-        boolean walking =
-                context.computeOnClient(client -> baritone().getCustomGoalProcess().isActive());
+        this.modMessages.clear();
+        this.night();
+        this.waitForTheWalk();
+        this.playerCommand("#stop");
+        this.assertSettings(true, "after #stop");
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.context.waitTicks(WATCH_TICKS * 3);
+        final boolean walking =
+                this.context.computeOnClient(
+                        client -> baritone().getCustomGoalProcess().isActive());
         if (walking) {
             throw new AssertionError("Expected no walk after #stop, but Baritone walks again.");
         }
-        assertNoBedUse("after #stop");
-        assertToldOnce(AutoSleeper.STOPPED_MESSAGE);
-        day();
-        standAt(CENTRE, 180.0F);
-        night();
-        fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
+        this.assertNoBedUse("after #stop");
+        this.assertToldOnce(AutoSleeper.STOPPED_MESSAGE);
+        this.day();
+        this.standAt(CENTRE, 180.0F);
+        this.night();
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
     }
 
     private void letsThePlayerMineDuringTheWalk() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 10);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 10);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "mine-during-the-walk",
                 "Midnight; during the mod's walk the player types #mine stone",
                 "Baritone mines with the player's own settings: the mod's walk ends first");
-        night();
-        waitForTheWalk();
-        playerCommand("#mine stone");
-        boolean mining = context.computeOnClient(client -> baritone().getMineProcess().isActive());
+        this.night();
+        this.waitForTheWalk();
+        this.playerCommand("#mine stone");
+        final boolean mining =
+                this.context.computeOnClient(client -> baritone().getMineProcess().isActive());
         if (!mining) {
             throw new AssertionError("Expected Baritone to mine, but it refused #mine.");
         }
-        assertSettings(true, "while the player's #mine runs");
+        this.assertSettings(true, "while the player's #mine runs");
     }
 
     /**
@@ -1072,67 +1086,67 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
      * (SetCommand.java:58,131,205 in Baritone 1.17.0), so a closed game leaves the last save.
      */
     private void keepsTheSettingsFileThePlayers() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 8);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 8);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "settings-file",
                 "The player saves a Baritone setting by day; then a walk, a #set during a walk, a"
                         + " reconnect and a trip to the Nether during walks",
                 "baritone/settings.txt only ever holds the player's own values");
-        playerCommand("#set chatDebug true");
-        String saved = settingsFile();
+        this.playerCommand("#set chatDebug true");
+        final String saved = this.settingsFile();
         if (!saved.lines().toList().contains("chatDebug true")) {
             throw new AssertionError(
                     "Expected the player's #set saved, but the file is:\n" + saved);
         }
         assertNoForcedValues(saved, "after the player's own #set by day");
 
-        night();
-        fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
-        assertSettingsFile(saved, "after a walk to bed");
+        this.night();
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
+        this.assertSettingsFile(saved, "after a walk to bed");
 
-        day();
-        standAt(CENTRE, 180.0F);
-        night();
-        waitForTheWalk();
-        playerCommand("#set chatDebug false");
-        String afterSet = settingsFile();
+        this.day();
+        this.standAt(CENTRE, 180.0F);
+        this.night();
+        this.waitForTheWalk();
+        this.playerCommand("#set chatDebug false");
+        final String afterSet = this.settingsFile();
         assertNoForcedValues(afterSet, "after a #set during a walk");
-        assertSettingsFile(
+        this.assertSettingsFile(
                 saved.replace("chatDebug true\n", ""),
                 "after #set chatDebug false during a walk (only that line gone)");
 
-        day();
-        standAt(CENTRE, 180.0F);
-        night();
-        waitForTheWalk();
-        reconnect();
-        playerCommand("#set chatDebug true");
-        assertSettingsFile(saved, "after a reconnect during a walk, then #set chatDebug true");
+        this.day();
+        this.standAt(CENTRE, 180.0F);
+        this.night();
+        this.waitForTheWalk();
+        this.reconnect();
+        this.playerCommand("#set chatDebug true");
+        this.assertSettingsFile(saved, "after a reconnect during a walk, then #set chatDebug true");
 
-        day();
-        standAt(CENTRE, 180.0F);
-        night();
-        waitForTheWalk();
-        visitTheNether();
-        standAt(CENTRE, 180.0F);
-        playerCommand("#set chatDebug false");
-        assertSettingsFile(
+        this.day();
+        this.standAt(CENTRE, 180.0F);
+        this.night();
+        this.waitForTheWalk();
+        this.visitTheNether();
+        this.standAt(CENTRE, 180.0F);
+        this.playerCommand("#set chatDebug false");
+        this.assertSettingsFile(
                 afterSet, "after a trip to the Nether during a walk, then #set chatDebug false");
 
         // Aliases run their target command through the command manager (CommandAlias.java:46-48
         // in Baritone 1.17.0), so the wrapped target runs inside the wrapped alias.
-        day();
-        playerCommand("#modified");
-        playerCommand("#set chatDebug true");
-        assertSettingsFile(saved, "after #modified, then #set chatDebug true");
-        playerCommand("#reset all");
-        assertNoForcedValues(settingsFile(), "after #reset all");
-        playerCommand("#set chatDebug true");
-        List<String> afterReset = settingsFile().lines().toList();
+        this.day();
+        this.playerCommand("#modified");
+        this.playerCommand("#set chatDebug true");
+        this.assertSettingsFile(saved, "after #modified, then #set chatDebug true");
+        this.playerCommand("#reset all");
+        assertNoForcedValues(this.settingsFile(), "after #reset all");
+        this.playerCommand("#set chatDebug true");
+        final List<String> afterReset = this.settingsFile().lines().toList();
         if (!afterReset.equals(List.of("chatDebug true"))) {
             throw new AssertionError(
                     "Expected baritone/settings.txt after #reset all, then #set chatDebug true, to"
@@ -1147,10 +1161,10 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 "By day the player turns Baritone's chatControl off with #set, then sets another"
                         + " setting",
                 "baritone/settings.txt keeps the player's chatControl false");
-        playerCommand("#set chatControl false");
-        playerCommand("#set chatDebug false");
-        List<String> lines = settingsFile().lines().toList();
-        playerCommand("#set chatControl true");
+        this.playerCommand("#set chatControl false");
+        this.playerCommand("#set chatDebug false");
+        final List<String> lines = this.settingsFile().lines().toList();
+        this.playerCommand("#set chatControl true");
         if (!lines.contains("chatControl false")) {
             throw new AssertionError(
                     "Expected the player's chatControl false kept in baritone/settings.txt, but it"
@@ -1160,23 +1174,23 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
     }
 
     private void keepsTheWalkThroughThePauseMenu() {
-        walksOnAfterAPause("walk-paused", "the pause menu is open", false);
+        this.walksOnAfterAPause("walk-paused", "the pause menu is open", false);
     }
 
     private void keepsTheWalkThroughAPausingOverlay() {
-        walksOnAfterAPause(
+        this.walksOnAfterAPause(
                 "walk-paused-overlay",
                 "the game is paused under an overlay with no screen, as while resource packs"
                         + " reload,",
                 true);
     }
 
-    private void walksOnAfterAPause(String id, String pause, boolean overlay) {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 10);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+    private void walksOnAfterAPause(final String id, final String pause, final boolean overlay) {
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 10);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 id,
                 "Singleplayer, midnight, a bed out of reach; "
@@ -1185,54 +1199,54 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                         + (AutoSleeper.WALK_DEADLINE_TICKS + 20) / 20
                         + " s during the walk",
                 "Goes on with the walk once the game runs again, and sleeps in that bed");
-        modMessages.clear();
-        night();
-        waitForTheWalk();
-        pause(overlay);
-        context.waitTicks(AutoSleeper.WALK_DEADLINE_TICKS + 20);
-        unpause();
-        fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
-        assertNoMessage();
+        this.modMessages.clear();
+        this.night();
+        this.waitForTheWalk();
+        this.pause(overlay);
+        this.context.waitTicks(AutoSleeper.WALK_DEADLINE_TICKS + 20);
+        this.unpause();
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
+        this.assertNoMessage();
     }
 
     private void neverTurnsWhileAnOverlayPausesTheGame() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
         // A pillar top 8 blocks above the floor: the bed is beyond the search's 6 blocks down.
-        BlockPos pillar = CENTRE.offset(0, 7, 0);
-        server.runOnServer(
+        final BlockPos pillar = CENTRE.offset(0, 7, 0);
+        this.server.runOnServer(
                 minecraftServer ->
                         minecraftServer
                                 .overworld()
                                 .setBlockAndUpdate(pillar, Blocks.STONE.defaultBlockState()));
-        standAt(pillar.above(), 180.0F);
+        this.standAt(pillar.above(), 180.0F);
         step(
                 "turn-paused-overlay",
                 "Singleplayer, midnight, a bed out of the search range; the game is paused under an"
                         + " overlay with no screen, and the player is moved into reach of the bed",
                 "No turn and no use while the game is paused, then sleeps");
-        night();
-        pause(true);
-        standAt(CENTRE, 180.0F);
-        server.runOnServer(
+        this.night();
+        this.pause(true);
+        this.standAt(CENTRE, 180.0F);
+        this.server.runOnServer(
                 minecraftServer ->
                         minecraftServer
                                 .overworld()
                                 .setBlockAndUpdate(pillar, Blocks.AIR.defaultBlockState()));
-        float[] view = view();
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        context.waitTicks(WATCH_TICKS);
-        assertNoBedUse("while the game is paused");
-        assertViewStill(view, "while the game is paused");
-        unpause();
-        fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
+        final float[] view = this.view();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.context.waitTicks(WATCH_TICKS);
+        this.assertNoBedUse("while the game is paused");
+        this.assertViewStill(view, "while the game is paused");
+        this.unpause();
+        this.fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
     }
 
     private void keepsTheMonsterWaitThroughThePauseMenu() {
-        MonsterStage stage = buildMonsterStage();
+        final MonsterStage stage = this.buildMonsterStage();
         step(
                 "monster-wait-paused",
                 "Singleplayer, midnight, a bed in reach with a monster beside it; after the first"
@@ -1240,80 +1254,80 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                         + (AutoSleeper.NOT_SAFE_GIVE_UP_TICKS + 20) / 20
                         + " s, then the monster is gone",
                 "No message, and sleeps in that bed");
-        waitForTheFirstRefusal(stage);
-        pause(false);
-        context.waitTicks(AutoSleeper.NOT_SAFE_GIVE_UP_TICKS + 20);
-        unpause();
-        command("kill @e[type=minecraft:zombie]");
-        fallAsleepIn(stage.near(), SLEEP_TIMEOUT_TICKS);
-        assertNoMessage();
+        this.waitForTheFirstRefusal(stage);
+        this.pause(false);
+        this.context.waitTicks(AutoSleeper.NOT_SAFE_GIVE_UP_TICKS + 20);
+        this.unpause();
+        this.command("kill @e[type=minecraft:zombie]");
+        this.fallAsleepIn(stage.near(), SLEEP_TIMEOUT_TICKS);
+        this.assertNoMessage();
     }
 
     private void staysUpThroughAPauseBeforeTheTimeArrives() {
-        day();
-        buildStage();
-        BlockPos bed = CENTRE.offset(0, 0, 3);
-        placeBed(bed);
-        standAt(CENTRE, 180.0F);
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
         step(
                 "stay-up-paused",
                 "Singleplayer, midnight; the player leaves the bed, goes to the Nether and back,"
                         + " and the pause menu opens as the Overworld loads, before its time arrives",
                 "Stays up: the paused seconds are no wait for the server's time");
-        night();
-        leaveTheBed(bed);
-        visitTheNether();
+        this.night();
+        this.leaveTheBed(bed);
+        this.visitTheNether();
         // The Overworld's time arrives after half the wait the mod gives it, counting only ticks
         // in which the game runs.
-        context.runOnClient(
+        this.context.runOnClient(
                 client ->
                         TimePacketHold.armForNextLevel(
                                 client.level, AutoSleeper.TIME_SYNC_TICKS / 2));
-        serverBedUses.clear();
-        clientBedUses.set(0);
-        Vec3 feet = Vec3.atBottomCenterOf(CENTRE);
-        command("tp @a " + feet.x + " " + feet.y + " " + feet.z + " 180 10");
-        context.waitFor(
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        final Vec3 feet = Vec3.atBottomCenterOf(CENTRE);
+        this.command("tp @a " + feet.x + " " + feet.y + " " + feet.z + " 180 10");
+        this.context.waitFor(
                 client -> client.level.dimension() == Level.OVERWORLD, STAGE_LOAD_TIMEOUT_TICKS);
-        pause(false);
-        context.waitTicks(AutoSleeper.TIME_SYNC_TICKS * 2);
-        unpause();
-        assertStaysUp("after the pause");
+        this.pause(false);
+        this.context.waitTicks(AutoSleeper.TIME_SYNC_TICKS * 2);
+        this.unpause();
+        this.assertStaysUp("after the pause");
     }
 
     /**
      * Pauses a singleplayer game with the pause menu, or with an overlay and no screen, as a
      * resource reload does ({@code Overlay#isPauseScreen} is true unless overridden).
      */
-    private void pause(boolean overlay) {
+    private void pause(final boolean overlay) {
         if (overlay) {
-            context.runOnClient(
+            this.context.runOnClient(
                     client ->
                             client.setOverlay(
                                     new Overlay() {
                                         @Override
                                         public void render(
-                                                GuiGraphics graphics,
-                                                int mouseX,
-                                                int mouseY,
-                                                float partialTick) {}
+                                                final GuiGraphics graphics,
+                                                final int mouseX,
+                                                final int mouseY,
+                                                final float partialTick) {}
                                     }));
         } else {
-            context.setScreen(() -> new PauseScreen(true));
+            this.context.setScreen(() -> new PauseScreen(true));
         }
-        context.waitFor(Minecraft::isPaused, 20);
+        this.context.waitFor(Minecraft::isPaused, 20);
     }
 
     private void unpause() {
-        context.runOnClient(client -> client.setOverlay(null));
-        context.setScreen(() -> null);
+        this.context.runOnClient(client -> client.setOverlay(null));
+        this.context.setScreen(() -> null);
     }
 
     private void assertNoMessage() {
-        if (!modMessages.isEmpty()) {
+        if (!this.modMessages.isEmpty()) {
             throw new AssertionError(
                     "Expected no message, but the mod said "
-                            + modMessages.stream().map(TranslatableContents::getKey).toList());
+                            + this.modMessages.stream().map(TranslatableContents::getKey).toList());
         }
     }
 
@@ -1321,22 +1335,22 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
      * Every tick on the client, after the mod's tick: notes water in the watched blocks, however
      * briefly it is there, and starts sneaking on the tick the mod turns the view.
      */
-    private void watch(Minecraft client) {
+    private void watch(final Minecraft client) {
         TimePacketHold.tick(client);
         ChunkPacketHold.tick(client);
         if (client.level == null || client.player == null) {
             return;
         }
-        if (sneakOnTurnFrom != null
-                && (client.player.getYRot() != sneakOnTurnFrom[0]
-                        || client.player.getXRot() != sneakOnTurnFrom[1])) {
+        if (this.sneakOnTurnFrom != null
+                && (client.player.getYRot() != this.sneakOnTurnFrom[0]
+                        || client.player.getXRot() != this.sneakOnTurnFrom[1])) {
             client.options.keyShift.setDown(true);
-            sneakOnTurnFrom = null;
+            this.sneakOnTurnFrom = null;
         }
-        if (watchedForWater != null) {
-            for (BlockPos pos : watchedForWater) {
+        if (this.watchedForWater != null) {
+            for (BlockPos pos : this.watchedForWater) {
                 if (!client.level.getFluidState(pos).isEmpty()) {
-                    waterSeen = true;
+                    this.waterSeen = true;
                 }
             }
         }
@@ -1347,14 +1361,14 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
      * bed is placed.
      */
     private void buildStage() {
-        server.runOnServer(
+        this.server.runOnServer(
                 minecraftServer -> {
-                    ServerLevel level = minecraftServer.overworld();
+                    final ServerLevel level = minecraftServer.overworld();
                     for (BlockPos pos :
                             BlockPos.betweenClosed(
                                     CENTRE.offset(-CLEAR_RADIUS, -8, -CLEAR_RADIUS),
                                     CENTRE.offset(CLEAR_RADIUS, 6, CLEAR_RADIUS))) {
-                        boolean floor =
+                        final boolean floor =
                                 pos.getY() == Y - 1
                                         && Math.abs(pos.getX() - CENTRE.getX()) <= FLOOR_RADIUS
                                         && Math.abs(pos.getZ() - CENTRE.getZ()) <= FLOOR_RADIUS;
@@ -1366,22 +1380,22 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                                 Block.UPDATE_CLIENTS);
                     }
                 });
-        standAt(CENTRE, 180.0F);
+        this.standAt(CENTRE, 180.0F);
         // The first stage is 2000 blocks from spawn: its chunks can take a while to generate.
-        context.waitFor(
+        this.context.waitFor(
                 client -> client.level.getBlockState(CENTRE.below()).is(Blocks.STONE),
                 STAGE_LOAD_TIMEOUT_TICKS);
         // Steps build their stage by day: a morning the mod sees in the Overworld ends any stay-up
         // the last step left, once the new level has waited for the server's time.
-        context.waitTicks(AutoSleeper.TIME_SYNC_TICKS + 5);
+        this.context.waitTicks(AutoSleeper.TIME_SYNC_TICKS + 5);
     }
 
     /** A bed with its head at {@code head}, facing south. */
-    private void placeBed(BlockPos head) {
-        server.runOnServer(
+    private void placeBed(final BlockPos head) {
+        this.server.runOnServer(
                 minecraftServer -> {
-                    ServerLevel level = minecraftServer.overworld();
-                    BlockState bed =
+                    final ServerLevel level = minecraftServer.overworld();
+                    final BlockState bed =
                             Blocks.RED_BED
                                     .defaultBlockState()
                                     .setValue(BedBlock.FACING, Direction.SOUTH);
@@ -1390,35 +1404,35 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                             bed.setValue(BedBlock.PART, BedPart.FOOT));
                     level.setBlockAndUpdate(head, bed.setValue(BedBlock.PART, BedPart.HEAD));
                 });
-        context.waitFor(
+        this.context.waitFor(
                 client -> client.level.getBlockState(head).getBlock() instanceof BedBlock, 100);
     }
 
-    private void standAt(BlockPos feet, float yaw) {
-        teleport(Vec3.atBottomCenterOf(feet), yaw);
+    private void standAt(final BlockPos feet, final float yaw) {
+        this.teleport(Vec3.atBottomCenterOf(feet), yaw);
     }
 
-    private void teleport(Vec3 feet, float yaw) {
-        command("tp @a " + feet.x + " " + feet.y + " " + feet.z + " " + yaw + " 10");
-        context.waitFor(client -> client.player.position().distanceTo(feet) < 0.1D, 100);
-        context.waitTicks(5);
+    private void teleport(final Vec3 feet, final float yaw) {
+        this.command("tp @a " + feet.x + " " + feet.y + " " + feet.z + " " + yaw + " 10");
+        this.context.waitFor(client -> client.player.position().distanceTo(feet) < 0.1D, 100);
+        this.context.waitTicks(5);
     }
 
     private void day() {
-        command("time set " + MORNING);
-        context.waitFor(
+        this.command("time set " + MORNING);
+        this.context.waitFor(
                 client -> !client.level.isDarkOutside() && !client.player.isSleeping(), 100);
-        context.waitTicks(2);
+        this.context.waitTicks(2);
     }
 
     private void night() {
-        command("time set " + MIDNIGHT);
-        context.waitFor(client -> client.level.isDarkOutside(), 100);
+        this.command("time set " + MIDNIGHT);
+        this.context.waitFor(client -> client.level.isDarkOutside(), 100);
     }
 
-    private void fallAsleepIn(BlockPos head, int timeoutTicks) {
+    private void fallAsleepIn(final BlockPos head, final int timeoutTicks) {
         try {
-            context.waitFor(client -> client.player.isSleeping(), timeoutTicks);
+            this.context.waitFor(client -> client.player.isSleeping(), timeoutTicks);
         } catch (AssertionError e) {
             throw new AssertionError(
                     "Expected the player to fall asleep in the bed at "
@@ -1427,8 +1441,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                             + timeoutTicks
                             + " ticks.");
         }
-        BlockPos in =
-                context.computeOnClient(client -> client.player.getSleepingPos().orElse(null));
+        final BlockPos in =
+                this.context.computeOnClient(client -> client.player.getSleepingPos().orElse(null));
         if (!head.equals(in)) {
             throw new AssertionError(
                     "Expected the player asleep in the bed at "
@@ -1439,12 +1453,12 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
     }
 
     private float[] view() {
-        return context.computeOnClient(
+        return this.context.computeOnClient(
                 client -> new float[] {client.player.getYRot(), client.player.getXRot()});
     }
 
-    private void assertViewStill(float[] before, String when) {
-        float[] after = view();
+    private void assertViewStill(final float[] before, final String when) {
+        final float[] after = this.view();
         if (!Arrays.equals(before, after)) {
             throw new AssertionError(
                     "Expected the view to stay put "
@@ -1456,25 +1470,25 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private void assertNoBedUse(String when) {
-        boolean sleeping = context.computeOnClient(client -> client.player.isSleeping());
-        if (sleeping || !serverBedUses.isEmpty() || clientBedUses.get() != 0) {
+    private void assertNoBedUse(final String when) {
+        final boolean sleeping = this.context.computeOnClient(client -> client.player.isSleeping());
+        if (sleeping || !this.serverBedUses.isEmpty() || this.clientBedUses.get() != 0) {
             throw new AssertionError(
                     "Expected no bed use "
                             + when
                             + ", but sleeping="
                             + sleeping
                             + ", the client sent "
-                            + clientBedUses.get()
+                            + this.clientBedUses.get()
                             + " use(s) and the server saw "
-                            + serverBedUses.size());
+                            + this.serverBedUses.size());
         }
     }
 
-    private void assertToldOnce(String key, BlockPos head) {
-        List<Object> args = List.of(head.getX(), head.getY(), head.getZ());
-        long told =
-                modMessages.stream()
+    private void assertToldOnce(final String key, final BlockPos head) {
+        final List<Object> args = List.of(head.getX(), head.getY(), head.getZ());
+        final long told =
+                this.modMessages.stream()
                         .filter(
                                 message ->
                                         message.getKey().equals(key)
@@ -1492,16 +1506,18 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private void assertToldOnce(String key) {
-        long told = modMessages.stream().filter(message -> message.getKey().equals(key)).count();
+    private void assertToldOnce(final String key) {
+        final long told =
+                this.modMessages.stream().filter(message -> message.getKey().equals(key)).count();
         if (told != 1) {
             throw new AssertionError(
                     "Expected the player told once (" + key + "), but told " + told + " times.");
         }
     }
 
-    private void assertGoal(Goal expected, String when) {
-        Goal goal = context.computeOnClient(client -> baritone().getCustomGoalProcess().getGoal());
+    private void assertGoal(final Goal expected, final String when) {
+        final Goal goal =
+                this.context.computeOnClient(client -> baritone().getCustomGoalProcess().getGoal());
         if (goal != expected) {
             throw new AssertionError(
                     "Expected the player's Baritone goal "
@@ -1513,18 +1529,18 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private void assertSettings(boolean expected, String when) {
-        String values =
-                context.computeOnClient(
+    private void assertSettings(final boolean expected, final String when) {
+        final String values =
+                this.context.computeOnClient(
                         client -> {
-                            Settings settings = BaritoneAPI.getSettings();
+                            final Settings settings = BaritoneAPI.getSettings();
                             return settings.allowBreak.value
                                     + " "
                                     + settings.allowPlace.value
                                     + " "
                                     + settings.allowWaterBucketFall.value;
                         });
-        String wanted = expected + " " + expected + " " + expected;
+        final String wanted = expected + " " + expected + " " + expected;
         if (!values.equals(wanted)) {
             throw new AssertionError(
                     "Expected allowBreak, allowPlace and allowWaterBucketFall to be "
@@ -1538,7 +1554,7 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
 
     private void waitForTheWalk() {
         try {
-            context.waitFor(
+            this.context.waitFor(
                     client -> baritone().getCustomGoalProcess().isActive(),
                     AutoSleeper.RETRY_INTERVAL_TICKS * 2);
         } catch (AssertionError e) {
@@ -1547,14 +1563,14 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
     }
 
     /** What the chat screen sends, where Baritone looks for its {@code #} commands. */
-    private void playerCommand(String message) {
-        context.runOnClient(client -> client.player.connection.sendChat(message));
-        context.waitTicks(2);
+    private void playerCommand(final String message) {
+        this.context.runOnClient(client -> client.player.connection.sendChat(message));
+        this.context.waitTicks(2);
     }
 
     private String settingsFile() {
-        Path file =
-                context.computeOnClient(
+        final Path file =
+                this.context.computeOnClient(
                         client ->
                                 client.gameDirectory
                                         .toPath()
@@ -1567,8 +1583,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private void assertSettingsFile(String expected, String when) {
-        String actual = settingsFile();
+    private void assertSettingsFile(final String expected, final String when) {
+        final String actual = this.settingsFile();
         assertNoForcedValues(actual, when);
         if (!actual.equals(expected)) {
             throw new AssertionError(
@@ -1582,8 +1598,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
     }
 
     /** The values the mod sets: the player's defaults are the opposite. */
-    private static void assertNoForcedValues(String file, String when) {
-        List<String> forced =
+    private static void assertNoForcedValues(final String file, final String when) {
+        final List<String> forced =
                 file.lines()
                         .filter(
                                 line ->
@@ -1605,17 +1621,17 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
 
     /** Disconnects and joins the same server again, where the player was. */
     private void reconnect() {
-        connection.close();
-        connection = dedicated.connect();
-        context.waitTicks(20);
+        this.connection.close();
+        this.connection = this.dedicated.connect();
+        this.context.waitTicks(20);
     }
 
     /**
      * Joins the dedicated server under another address, the way the harness's {@code connect()}
      * does with its own ({@code TestDedicatedServerContextImpl#connect}).
      */
-    private void joinAs(String address) {
-        context.runOnClient(
+    private void joinAs(final String address) {
+        this.context.runOnClient(
                 client ->
                         ConnectScreen.startConnecting(
                                 client.screen,
@@ -1624,69 +1640,70 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                                 new ServerData("other address", address, ServerData.Type.OTHER),
                                 false,
                                 null));
-        context.waitFor(
+        this.context.waitFor(
                 client ->
                         client.level != null
                                 && client.player != null
                                 && !(client.screen instanceof LevelLoadingScreen),
                 STAGE_LOAD_TIMEOUT_TICKS);
-        context.waitTicks(20);
+        this.context.waitTicks(20);
     }
 
     /** Leaves a server joined with {@link #joinAs}, as {@code TestServerConnection#close} does. */
     private void leaveTheServer() {
-        context.runOnClient(
+        this.context.runOnClient(
                 client -> {
                     if (client.level != null) {
                         client.level.disconnect(Component.literal("Disconnecting"));
                         client.disconnectWithSavingScreen();
                     }
                 });
-        context.waitFor(client -> client.level == null);
-        context.setScreen(TitleScreen::new);
+        this.context.waitFor(client -> client.level == null);
+        this.context.setScreen(TitleScreen::new);
     }
 
     /** The player sleeps in the bed and then leaves it, as with the Leave Bed button. */
-    private void leaveTheBed(BlockPos bed) {
-        fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 2);
+    private void leaveTheBed(final BlockPos bed) {
+        this.fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 2);
         // What the Leave Bed button sends (InBedChatScreen#sendWakeUp).
-        context.runOnClient(
+        this.context.runOnClient(
                 client ->
                         client.player.connection.send(
                                 new ServerboundPlayerCommandPacket(
                                         client.player,
                                         ServerboundPlayerCommandPacket.Action.STOP_SLEEPING)));
-        context.waitFor(client -> !client.player.isSleeping(), 40);
-        serverBedUses.clear();
-        clientBedUses.set(0);
+        this.context.waitFor(client -> !client.player.isSleeping(), 40);
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
     }
 
     /** No bed use in the next {@link #STAY_UP_TICKS}. */
-    private void assertStaysUp(String when) {
-        context.waitTicks(STAY_UP_TICKS);
-        assertNoBedUse(when);
-        serverBedUses.clear();
-        clientBedUses.set(0);
+    private void assertStaysUp(final String when) {
+        this.context.waitTicks(STAY_UP_TICKS);
+        this.assertNoBedUse(when);
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
     }
 
     /** A second in a stone box in the Nether. */
     private void visitTheNether() {
-        standInABox(Level.NETHER, false);
+        this.standInABox(Level.NETHER, false);
     }
 
     /**
      * Puts the player in a stone box at {@link #BOX_SPOT} in that dimension, with a bed in reach if
      * asked for, and returns the bed's head.
      */
-    private @Nullable BlockPos standInABox(ResourceKey<Level> dimension, boolean withBed) {
-        BlockPos head = BOX_SPOT.offset(0, 0, 2);
-        server.runOnServer(
+    private @Nullable BlockPos standInABox(
+            final ResourceKey<Level> dimension, final boolean withBed) {
+        final BlockPos head = BOX_SPOT.offset(0, 0, 2);
+        this.server.runOnServer(
                 minecraftServer -> {
-                    ServerLevel level = minecraftServer.getLevel(dimension);
+                    final ServerLevel level = minecraftServer.getLevel(dimension);
                     for (BlockPos pos :
                             BlockPos.betweenClosed(
                                     BOX_SPOT.offset(-3, -1, -3), BOX_SPOT.offset(3, 3, 3))) {
-                        boolean wall =
+                        final boolean wall =
                                 Math.abs(pos.getX() - BOX_SPOT.getX()) == 3
                                         || Math.abs(pos.getZ() - BOX_SPOT.getZ()) == 3
                                         || pos.getY() == BOX_SPOT.getY() - 1
@@ -1699,7 +1716,7 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                                 Block.UPDATE_CLIENTS);
                     }
                     if (withBed) {
-                        BlockState bed =
+                        final BlockState bed =
                                 Blocks.RED_BED
                                         .defaultBlockState()
                                         .setValue(BedBlock.FACING, Direction.SOUTH);
@@ -1709,8 +1726,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                         level.setBlockAndUpdate(head, bed.setValue(BedBlock.PART, BedPart.HEAD));
                     }
                 });
-        Vec3 feet = Vec3.atBottomCenterOf(BOX_SPOT);
-        command(
+        final Vec3 feet = Vec3.atBottomCenterOf(BOX_SPOT);
+        this.command(
                 "execute in "
                         + dimension.identifier()
                         + " run tp @a "
@@ -1719,18 +1736,18 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                         + feet.y
                         + " "
                         + feet.z);
-        context.waitFor(
+        this.context.waitFor(
                 client ->
                         client.level.dimension() == dimension
                                 && client.player.position().distanceTo(feet) < 0.1D,
                 STAGE_LOAD_TIMEOUT_TICKS);
-        context.waitTicks(20);
+        this.context.waitTicks(20);
         return withBed ? head : null;
     }
 
-    private void assertNothingPlacedOn(BlockPos bed, String when) {
-        boolean clear =
-                server.computeOnServer(
+    private void assertNothingPlacedOn(final BlockPos bed, final String when) {
+        final boolean clear =
+                this.server.computeOnServer(
                         minecraftServer ->
                                 minecraftServer.overworld().getBlockState(bed.above()).isAir()
                                         && minecraftServer
@@ -1742,16 +1759,16 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private void command(String command) {
-        server.runCommand(command);
+    private void command(final String command) {
+        this.server.runCommand(command);
     }
 
     private static IBaritone baritone() {
         return BaritoneAPI.getProvider().getPrimaryBaritone();
     }
 
-    private static BlockPos bedHead(Level level, BlockPos bed) {
-        BlockState state = level.getBlockState(bed);
+    private static BlockPos bedHead(final Level level, final BlockPos bed) {
+        final BlockState state = level.getBlockState(bed);
         return state.getValue(BedBlock.PART) == BedPart.HEAD
                 ? bed
                 : bed.relative(state.getValue(BedBlock.FACING));

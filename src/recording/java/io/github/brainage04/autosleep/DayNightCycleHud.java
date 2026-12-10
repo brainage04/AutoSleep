@@ -38,7 +38,7 @@ public final class DayNightCycleHud {
                 VanillaHudElements.SCOREBOARD, HUD_ID, DayNightCycleHud::render);
     }
 
-    static int rightEdge(Minecraft client) {
+    static int rightEdge(final Minecraft client) {
         int width = 0;
         for (Line line : lines(client)) {
             width = Math.max(width, client.font.width(line.text()));
@@ -46,21 +46,21 @@ public final class DayNightCycleHud {
         return SCREEN_MARGIN + PANEL_PADDING * 2 + width;
     }
 
-    private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        Minecraft client = Minecraft.getInstance();
+    private static void render(final GuiGraphics graphics, final DeltaTracker deltaTracker) {
+        final Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) {
             return;
         }
 
-        List<Line> lines = lines(client);
+        final List<Line> lines = lines(client);
 
-        Font font = client.font;
+        final Font font = client.font;
         int width = 0;
         for (Line line : lines) {
             width = Math.max(width, font.width(line.text()));
         }
-        int lineHeight = font.lineHeight + LINE_GAP;
-        int panelHeight = lines.size() * lineHeight + PANEL_PADDING * 2 - LINE_GAP;
+        final int lineHeight = font.lineHeight + LINE_GAP;
+        final int panelHeight = lines.size() * lineHeight + PANEL_PADDING * 2 - LINE_GAP;
         graphics.fill(
                 SCREEN_MARGIN,
                 SCREEN_MARGIN,
@@ -76,12 +76,13 @@ public final class DayNightCycleHud {
         }
     }
 
-    private static List<Line> lines(Minecraft client) {
+    private static List<Line> lines(final Minecraft client) {
         if (client.level == null) {
             return List.of();
         }
-        long dayTime = Math.floorMod(client.level.getDayTime(), SharedConstants.TICKS_PER_GAME_DAY);
-        Line state;
+        final long dayTime =
+                Math.floorMod(client.level.getDayTime(), SharedConstants.TICKS_PER_GAME_DAY);
+        final Line state;
         if (client.level.dimensionType().hasFixedTime()) {
             state = new Line("No day-night cycle", DAY_COLOR);
         } else if (client.level.isDarkOutside()) {

@@ -9,27 +9,30 @@ import net.minecraft.world.phys.Vec3;
  * on that same tick.
  */
 final class BedLook {
+    private static final float QUARTER_TURN_DEGREES = 90.0F;
+
     private BedLook() {}
 
     /**
      * Vanilla's yaw for looking from {@code eye} at {@code target}: 0 is south (+Z), -90 is east
      * (+X).
      */
-    static float yawTo(Vec3 eye, Vec3 target) {
-        return (float) (Mth.atan2(target.z - eye.z, target.x - eye.x) * (180.0 / Math.PI)) - 90.0F;
+    static float yawTo(final Vec3 eye, final Vec3 target) {
+        return (float) Math.toDegrees(Mth.atan2(target.z - eye.z, target.x - eye.x)) - QUARTER_TURN_DEGREES;
     }
 
     /**
      * Vanilla's pitch for looking from {@code eye} at {@code target}: positive is down, as on the
      * player.
      */
-    static float pitchTo(Vec3 eye, Vec3 target) {
-        double horizontal = Math.sqrt(Mth.square(target.x - eye.x) + Mth.square(target.z - eye.z));
-        return (float) (-(Mth.atan2(target.y - eye.y, horizontal) * (180.0 / Math.PI)));
+    static float pitchTo(final Vec3 eye, final Vec3 target) {
+        final double horizontal =
+                Math.sqrt(Mth.square(target.x - eye.x) + Mth.square(target.z - eye.z));
+        return (float) -Math.toDegrees(Mth.atan2(target.y - eye.y, horizontal));
     }
 
     /** A yaw as vanilla keeps it on a player: the short way round, inside -180..180. */
-    static float normalizeYaw(float yaw) {
+    static float normalizeYaw(final float yaw) {
         return Mth.wrapDegrees(yaw);
     }
 }

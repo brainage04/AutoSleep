@@ -43,9 +43,9 @@ public final class ClientGameTestRecordingHud {
                 VanillaHudElements.SCOREBOARD, HUD_ID, ClientGameTestRecordingHud::render);
     }
 
-    public static void step(String id, String title, String expected) {
+    public static void step(final String id, final String title, final String expected) {
         stepNumber++;
-        String numberedId = stepNumber + ". " + id;
+        final String numberedId = stepNumber + ". " + id;
         System.out.println(
                 "[CLIENT_GAMETEST_RECORDER] "
                         + System.currentTimeMillis()
@@ -58,14 +58,14 @@ public final class ClientGameTestRecordingHud {
         showStep(numberedId, title, expected);
     }
 
-    private static void showStep(String id, String title, String subtitle) {
-        Step step = new Step(clean(id), clean(title), clean(subtitle));
+    private static void showStep(final String id, final String title, final String subtitle) {
+        final Step step = new Step(clean(id), clean(title), clean(subtitle));
         currentStep = step;
         addLogLine(step.id() + " - " + step.title());
     }
 
-    public static void log(String message) {
-        String cleaned = clean(message);
+    public static void log(final String message) {
+        final String cleaned = clean(message);
         if (cleaned.isBlank()) {
             return;
         }
@@ -76,7 +76,7 @@ public final class ClientGameTestRecordingHud {
         addLogLine(cleaned);
     }
 
-    private static void addLogLine(String message) {
+    private static void addLogLine(final String message) {
         synchronized (LOG_LOCK) {
             while (LOG_LINES.size() >= MAX_LOG_LINES) {
                 LOG_LINES.removeFirst();
@@ -85,15 +85,15 @@ public final class ClientGameTestRecordingHud {
         }
     }
 
-    private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        Minecraft client = Minecraft.getInstance();
+    private static void render(final GuiGraphics graphics, final DeltaTracker deltaTracker) {
+        final Minecraft client = Minecraft.getInstance();
         if (client.player == null) {
             return;
         }
 
-        Font font = client.font;
-        int screenWidth = client.getWindow().getGuiScaledWidth();
-        int maxWidth =
+        final Font font = client.font;
+        final int screenWidth = client.getWindow().getGuiScaledWidth();
+        final int maxWidth =
                 Math.min(
                         MAX_WIDTH,
                         screenWidth
@@ -102,8 +102,8 @@ public final class ClientGameTestRecordingHud {
                                 - PANEL_PADDING * 2);
         // Long lines wrap instead of ending in an ellipsis: a caption that is cut off tells the
         // viewer nothing.
-        List<String> texts = new ArrayList<>();
-        List<Integer> colors = new ArrayList<>();
+        final List<String> texts = new ArrayList<>();
+        final List<Integer> colors = new ArrayList<>();
         for (HudLine line : lines()) {
             for (String piece : wrap(font, line.text(), maxWidth)) {
                 texts.add(piece);
@@ -115,11 +115,11 @@ public final class ClientGameTestRecordingHud {
         for (String text : texts) {
             width = Math.max(width, font.width(text));
         }
-        int lineHeight = font.lineHeight + LINE_GAP;
-        int panelWidth = width + PANEL_PADDING * 2;
-        int panelHeight = texts.size() * lineHeight + PANEL_PADDING * 2 - LINE_GAP;
-        int panelX = screenWidth - panelWidth - SCREEN_MARGIN;
-        int panelY = SCREEN_MARGIN;
+        final int lineHeight = font.lineHeight + LINE_GAP;
+        final int panelWidth = width + PANEL_PADDING * 2;
+        final int panelHeight = texts.size() * lineHeight + PANEL_PADDING * 2 - LINE_GAP;
+        final int panelX = screenWidth - panelWidth - SCREEN_MARGIN;
+        final int panelY = SCREEN_MARGIN;
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, BACKGROUND_COLOR);
 
         int textY = panelY + PANEL_PADDING;
@@ -131,10 +131,10 @@ public final class ClientGameTestRecordingHud {
     }
 
     private static List<HudLine> lines() {
-        ArrayList<HudLine> lines = new ArrayList<>();
+        final ArrayList<HudLine> lines = new ArrayList<>();
         lines.add(new HudLine("GameTest Recording", HEADER_COLOR));
 
-        Step step = currentStep;
+        final Step step = currentStep;
         if (step != null) {
             lines.add(new HudLine("Scenario: " + step.id(), LABEL_COLOR));
             lines.add(new HudLine(step.title(), TITLE_COLOR));
@@ -151,11 +151,11 @@ public final class ClientGameTestRecordingHud {
         return lines;
     }
 
-    private static List<String> wrap(Font font, String text, int maxWidth) {
-        List<String> wrapped = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
+    private static List<String> wrap(final Font font, final String text, final int maxWidth) {
+        final List<String> wrapped = new ArrayList<>();
+        final StringBuilder current = new StringBuilder();
         for (String word : text.split(" ")) {
-            String candidate = current.length() == 0 ? word : current + " " + word;
+            final String candidate = current.length() == 0 ? word : current + " " + word;
             if (current.length() > 0 && font.width(candidate) > maxWidth) {
                 wrapped.add(current.toString());
                 current.setLength(0);
@@ -172,12 +172,12 @@ public final class ClientGameTestRecordingHud {
         return wrapped;
     }
 
-    private static String fit(Font font, String text, int maxWidth) {
+    private static String fit(final Font font, final String text, final int maxWidth) {
         if (font.width(text) <= maxWidth) {
             return text;
         }
 
-        String suffix = "…";
+        final String suffix = "…";
         int end = text.length();
         while (end > 0 && font.width(text.substring(0, end) + suffix) > maxWidth) {
             end--;
@@ -185,7 +185,7 @@ public final class ClientGameTestRecordingHud {
         return end == 0 ? suffix : text.substring(0, end).stripTrailing() + suffix;
     }
 
-    private static String clean(String value) {
+    private static String clean(final String value) {
         return value == null ? "" : value.strip().replace('\n', ' ');
     }
 

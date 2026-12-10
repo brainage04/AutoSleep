@@ -19,8 +19,8 @@ class BaritoneMissingTest {
 
     @Test
     void startsWithoutCrashingWhenTheBaritoneApiIsMissing() throws ReflectiveOperationException {
-        ClassLoader withoutApi = new WithoutBaritoneApi(getClass().getClassLoader());
-        ClientModInitializer client =
+        final ClassLoader withoutApi = new WithoutBaritoneApi(this.getClass().getClassLoader());
+        final ClientModInitializer client =
                 (ClientModInitializer)
                         withoutApi
                                 .loadClass(MOD_PACKAGE + "AutoSleepClient")
@@ -32,48 +32,49 @@ class BaritoneMissingTest {
 
     @Test
     void seesWhetherTheBaritoneApiIsThere() {
-        assertTrue(AutoSleepClient.hasBaritoneApi(getClass().getClassLoader()));
+        assertTrue(AutoSleepClient.hasBaritoneApi(this.getClass().getClassLoader()));
         assertFalse(
                 AutoSleepClient.hasBaritoneApi(
-                        new WithoutBaritoneApi(getClass().getClassLoader())));
+                        new WithoutBaritoneApi(this.getClass().getClassLoader())));
     }
 
     /**
      * Defines AutoSleep's classes itself, so they resolve Baritone through it, and hides its API.
      */
     private static final class WithoutBaritoneApi extends ClassLoader {
-        WithoutBaritoneApi(ClassLoader parent) {
+        WithoutBaritoneApi(final ClassLoader parent) {
             super(parent);
         }
 
         @Override
-        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+        protected Class<?> loadClass(final String name, final boolean resolve)
+                throws ClassNotFoundException {
             if (name.startsWith("baritone.api.")) {
                 throw new ClassNotFoundException(name);
             }
             if (!name.startsWith(MOD_PACKAGE)) {
                 return super.loadClass(name, resolve);
             }
-            synchronized (getClassLoadingLock(name)) {
-                Class<?> loaded = findLoadedClass(name);
+            synchronized (this.getClassLoadingLock(name)) {
+                Class<?> loaded = this.findLoadedClass(name);
                 if (loaded == null) {
-                    loaded = defineModClass(name);
+                    loaded = this.defineModClass(name);
                 }
                 if (resolve) {
-                    resolveClass(loaded);
+                    this.resolveClass(loaded);
                 }
                 return loaded;
             }
         }
 
-        private Class<?> defineModClass(String name) throws ClassNotFoundException {
+        private Class<?> defineModClass(final String name) throws ClassNotFoundException {
             try (InputStream in =
-                    getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                    this.getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
                 if (in == null) {
                     throw new ClassNotFoundException(name);
                 }
-                byte[] bytes = in.readAllBytes();
-                return defineClass(name, bytes, 0, bytes.length);
+                final byte[] bytes = in.readAllBytes();
+                return this.defineClass(name, bytes, 0, bytes.length);
             } catch (IOException e) {
                 throw new ClassNotFoundException(name, e);
             }

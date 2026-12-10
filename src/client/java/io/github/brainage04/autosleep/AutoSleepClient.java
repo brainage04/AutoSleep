@@ -23,7 +23,7 @@ public class AutoSleepClient implements ClientModInitializer {
     public void onInitializeClient() {
         if (hasBaritoneApi(AutoSleepClient.class.getClassLoader())) {
             try {
-                AutoSleeper autoSleeper = new AutoSleeper();
+                final AutoSleeper autoSleeper = new AutoSleeper();
                 ClientTickEvents.END_CLIENT_TICK.register(autoSleeper::tick);
                 ClientReceiveMessageEvents.GAME.register(autoSleeper::onGameMessage);
                 AutoSleep.LOGGER.info("{} client initialised.", AutoSleep.MOD_NAME);
@@ -35,7 +35,7 @@ public class AutoSleepClient implements ClientModInitializer {
         disable();
     }
 
-    static boolean hasBaritoneApi(ClassLoader loader) {
+    static boolean hasBaritoneApi(final ClassLoader loader) {
         try {
             Class.forName(BARITONE_API_CLASS, false, loader);
             return true;
@@ -52,7 +52,7 @@ public class AutoSleepClient implements ClientModInitializer {
                         + " baritone-standalone-fabric, replaced it. Remove that jar.",
                 AutoSleep.MOD_NAME,
                 BARITONE_API_CLASS);
-        AtomicBoolean told = new AtomicBoolean();
+        final AtomicBoolean told = new AtomicBoolean();
         ClientPlayConnectionEvents.JOIN.register(
                 (handler, sender, client) -> {
                     if (!told.getAndSet(true)) {

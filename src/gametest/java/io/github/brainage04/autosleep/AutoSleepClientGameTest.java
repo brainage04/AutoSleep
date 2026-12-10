@@ -109,7 +109,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     private BlockPos blueBed;
 
     @Override
-    public void runTest(ClientGameTestContext context) {
+    public void runTest(final ClientGameTestContext context) {
         this.context = context;
         Showcase.checkRenderer(context);
         UseBlockCallback.EVENT.register(
@@ -119,31 +119,31 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                         return InteractionResult.PASS;
                     }
                     if (level.isClientSide() && player instanceof LocalPlayer localPlayer) {
-                        clientBedUses.incrementAndGet();
-                        String problem = unplayableUse(localPlayer, hitResult);
+                        this.clientBedUses.incrementAndGet();
+                        final String problem = unplayableUse(localPlayer, hitResult);
                         if (problem != null) {
-                            unplayableBedUse.compareAndSet(null, problem);
+                            this.unplayableBedUse.compareAndSet(null, problem);
                         }
                     } else if (!level.isClientSide()) {
-                        serverBedUses.incrementAndGet();
-                        String problem = unseenByTheServer(player, hitResult);
+                        this.serverBedUses.incrementAndGet();
+                        final String problem = unseenByTheServer(player, hitResult);
                         if (problem != null) {
-                            unplayableBedUse.compareAndSet(null, problem);
+                            this.unplayableBedUse.compareAndSet(null, problem);
                         }
                     }
                     return InteractionResult.PASS;
                 });
 
-        Properties serverProperties = GameTestServers.serverProperties();
+        final Properties serverProperties = GameTestServers.serverProperties();
 
         try (TestDedicatedServerContext server =
                         context.worldBuilder().createServer(serverProperties);
                 TestServerConnection ignored = server.connect()) {
             this.server = server;
-            y =
+            this.y =
                     server.computeOnServer(
                             minecraftServer -> {
-                                ServerLevel level = minecraftServer.overworld();
+                                final ServerLevel level = minecraftServer.overworld();
                                 minecraftServer.setDifficulty(Difficulty.PEACEFUL, true);
                                 level.getGameRules()
                                         .set(GameRules.ADVANCE_TIME, true, minecraftServer);
@@ -158,45 +158,47 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                             });
             // Ten blocks apart and both facing the player, so a scenario can stand nearer either
             // one and show that the mod picks the nearest bed rather than a fixed one.
-            redBed = new BlockPos(0, y, 8);
-            blueBed = new BlockPos(10, y, 8);
-            server.runOnServer(minecraftServer -> placeScene(minecraftServer.overworld()));
-            command("gamemode survival @a");
-            command("weather clear");
-            command("time set day");
-            teleport(0.5D, RED_BED_FOUR_AND_A_HALF_BLOCKS_AWAY_Z, TOWARD_THE_RED_BED);
+            this.redBed = new BlockPos(0, this.y, 8);
+            this.blueBed = new BlockPos(10, this.y, 8);
+            server.runOnServer(minecraftServer -> this.placeScene(minecraftServer.overworld()));
+            this.command("gamemode survival @a");
+            this.command("weather clear");
+            this.command("time set day");
+            this.teleport(0.5D, RED_BED_FOUR_AND_A_HALF_BLOCKS_AWAY_Z, TOWARD_THE_RED_BED);
             context.waitFor(
-                    client -> client.level.getBlockState(blueBed).getBlock() instanceof BedBlock,
+                    client ->
+                            client.level.getBlockState(this.blueBed).getBlock() instanceof BedBlock,
                     200);
 
             // Every scenario is one shot of one setup: by day the mod must do nothing, then night
             // falls on the same setup and it must act at once. The setup happens before the step
             // marker, which the cut starts after, so each clip opens on its scene, already in
             // place.
-            startScenario(
+            this.startScenario(
                     "out-of-reach",
                     "Day, the red bed 4.5 blocks away: nothing happens.",
                     "Night falls: it walks to the bed at once and sleeps.");
-            assertStaysStill("by day, out of reach", DAY_CHECK_TICKS);
-            nightFalls();
-            assertWalksAtOnce();
-            assertOutOfReach("before walking");
-            fallAsleepIn(redBed, "when night falls", WALK_AND_SLEEP_TIMEOUT_TICKS);
-            sleepThroughTheNight();
+            this.assertStaysStill("by day, out of reach", DAY_CHECK_TICKS);
+            this.nightFalls();
+            this.assertWalksAtOnce();
+            this.assertOutOfReach("before walking");
+            this.fallAsleepIn(this.redBed, "when night falls", WALK_AND_SLEEP_TIMEOUT_TICKS);
+            this.sleepThroughTheNight();
 
-            teleport(0.5D, IN_REACH_OF_THE_RED_BED_Z, BESIDE_THE_RED_BED, LOOK_DOWN_AT_THE_BED);
-            assertInReach("beside the crosshair");
-            Showcase.assertBedsInView(context, "beside the crosshair", redBed);
-            assertCrosshairOffTheBed();
-            startScenario(
+            this.teleport(
+                    0.5D, IN_REACH_OF_THE_RED_BED_Z, BESIDE_THE_RED_BED, LOOK_DOWN_AT_THE_BED);
+            this.assertInReach("beside the crosshair");
+            Showcase.assertBedsInView(context, "beside the crosshair", this.redBed);
+            this.assertCrosshairOffTheBed();
+            this.startScenario(
                     "in-reach",
                     "Day, the red bed in reach beside the crosshair: nothing happens.",
                     "Night falls: it looks at the bed and uses it in one tick.");
-            assertStaysStill("by day, in reach", DAY_CHECK_TICKS);
-            nightFalls();
+            this.assertStaysStill("by day, in reach", DAY_CHECK_TICKS);
+            this.nightFalls();
             // The use itself, not the sleeping state: the pose reaches the client a tick or two
             // after the server accepts it, and this is what the mod decides on its own.
-            int ticksToUse = context.waitFor(client -> clientBedUses.get() > 0, 20);
+            final int ticksToUse = context.waitFor(client -> this.clientBedUses.get() > 0, 20);
             if (ticksToUse > TICKS_TO_ACT) {
                 throw new AssertionError(
                         "Expected the bed to be used within "
@@ -207,37 +209,41 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                                 + " ticks.");
             }
             context.waitFor(client -> client.player.isSleeping(), 20);
-            assertSleepingPos(Optional.of(redBed), "with the bed in reach");
-            assertNoUnplayableUse();
+            this.assertSleepingPos(Optional.of(this.redBed), "with the bed in reach");
+            this.assertNoUnplayableUse();
             ClientGameTestRecordingHud.log(
                     "The bed was used " + ticksToUse + " ticks after nightfall");
-            sleepThroughTheNight();
+            this.sleepThroughTheNight();
 
-            standBetweenTheBeds(9.0D, 1.0D);
-            Showcase.assertBedsInView(context, "with the blue bed nearer", redBed, blueBed);
-            startScenario(
+            this.standBetweenTheBeds(9.0D, 1.0D);
+            Showcase.assertBedsInView(
+                    context, "with the blue bed nearer", this.redBed, this.blueBed);
+            this.startScenario(
                     "nearest-bed-blue",
                     "Day, two beds in view, the blue one nearer: nothing happens.",
                     "Night falls: it walks to the blue bed and sleeps.");
-            assertStaysStill("by day, with the blue bed nearer", DAY_CHECK_TICKS);
-            nightFalls();
-            assertWalksAtOnce();
-            assertOutOfReach("before walking to the blue bed");
-            fallAsleepIn(blueBed, "when the blue bed is nearest", WALK_AND_SLEEP_TIMEOUT_TICKS);
-            sleepThroughTheNight();
+            this.assertStaysStill("by day, with the blue bed nearer", DAY_CHECK_TICKS);
+            this.nightFalls();
+            this.assertWalksAtOnce();
+            this.assertOutOfReach("before walking to the blue bed");
+            this.fallAsleepIn(
+                    this.blueBed, "when the blue bed is nearest", WALK_AND_SLEEP_TIMEOUT_TICKS);
+            this.sleepThroughTheNight();
 
-            standBetweenTheBeds(2.0D, 1.0D);
-            Showcase.assertBedsInView(context, "with the red bed nearer", redBed, blueBed);
-            startScenario(
+            this.standBetweenTheBeds(2.0D, 1.0D);
+            Showcase.assertBedsInView(
+                    context, "with the red bed nearer", this.redBed, this.blueBed);
+            this.startScenario(
                     "nearest-bed-red",
                     "Day, the same two beds, the red one nearer: nothing happens.",
                     "Night falls: it walks to the red bed and sleeps.");
-            assertStaysStill("by day, with the red bed nearer", DAY_CHECK_TICKS);
-            nightFalls();
-            assertWalksAtOnce();
-            assertOutOfReach("before walking to the red bed");
-            fallAsleepIn(redBed, "when the red bed is nearest", WALK_AND_SLEEP_TIMEOUT_TICKS);
-            sleepThroughTheNight();
+            this.assertStaysStill("by day, with the red bed nearer", DAY_CHECK_TICKS);
+            this.nightFalls();
+            this.assertWalksAtOnce();
+            this.assertOutOfReach("before walking to the red bed");
+            this.fallAsleepIn(
+                    this.redBed, "when the red bed is nearest", WALK_AND_SLEEP_TIMEOUT_TICKS);
+            this.sleepThroughTheNight();
             Showcase.hold(context);
         }
     }
@@ -246,8 +252,8 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
      * Loads the pre-built scene, a saved structure, and checks the beds landed where the scenarios
      * expect them: a moved structure would otherwise show up only as a walk to the wrong place.
      */
-    private void placeScene(ServerLevel level) {
-        StructureTemplate scene =
+    private void placeScene(final ServerLevel level) {
+        final StructureTemplate scene =
                 level.getServer()
                         .getStructureManager()
                         .get(SCENE)
@@ -255,7 +261,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                                 () ->
                                         new AssertionError(
                                                 "The test scene " + SCENE + " is missing."));
-        BlockPos corner = redBed.offset(SCENE_CORNER_FROM_RED_BED);
+        final BlockPos corner = this.redBed.offset(SCENE_CORNER_FROM_RED_BED);
         scene.placeInWorld(
                 level,
                 corner,
@@ -263,8 +269,8 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                 new StructurePlaceSettings(),
                 level.getRandom(),
                 Block.UPDATE_ALL);
-        for (BlockPos head : new BlockPos[] {redBed, blueBed}) {
-            BlockState state = level.getBlockState(head);
+        for (BlockPos head : new BlockPos[] {this.redBed, this.blueBed}) {
+            final BlockState state = level.getBlockState(head);
             if (!(state.getBlock() instanceof BedBlock)
                     || state.getValue(BedBlock.PART) != BedPart.HEAD
                     || state.getValue(BedBlock.FACING) != Direction.SOUTH) {
@@ -276,10 +282,14 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                                 + ".");
             }
         }
-        if (level.getBlockState(redBed).getBlock() != Blocks.RED_BED
-                || level.getBlockState(blueBed).getBlock() != Blocks.BLUE_BED) {
+        if (level.getBlockState(this.redBed).getBlock() != Blocks.RED_BED
+                || level.getBlockState(this.blueBed).getBlock() != Blocks.BLUE_BED) {
             throw new AssertionError(
-                    "Expected the red bed at " + redBed + " and the blue bed at " + blueBed + ".");
+                    "Expected the red bed at "
+                            + this.redBed
+                            + " and the blue bed at "
+                            + this.blueBed
+                            + ".");
         }
     }
 
@@ -288,24 +298,24 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
      * then prints the step marker: the cut starts after the marker, so the clip opens on the
      * finished scene.
      */
-    private void startScenario(String id, String title, String expected) {
-        command("time set day");
-        context.waitTicks(SETTLE_TICKS);
-        serverBedUses.set(0);
-        clientBedUses.set(0);
-        Showcase.clearChat(context);
+    private void startScenario(final String id, final String title, final String expected) {
+        this.command("time set day");
+        this.context.waitTicks(SETTLE_TICKS);
+        this.serverBedUses.set(0);
+        this.clientBedUses.set(0);
+        Showcase.clearChat(this.context);
         step(id, title, expected);
     }
 
     /** Dusk, ten ticks before night, then waits until the client sees night. */
     private void nightFalls() {
-        command("time set " + TEN_TICKS_BEFORE_NIGHT);
-        int ticksToNight = context.waitFor(client -> client.level.isDarkOutside(), 100);
+        this.command("time set " + TEN_TICKS_BEFORE_NIGHT);
+        final int ticksToNight = this.context.waitFor(client -> client.level.isDarkOutside(), 100);
         ClientGameTestRecordingHud.log("Night fell after " + ticksToNight + " ticks of dusk");
     }
 
     private void assertWalksAtOnce() {
-        int ticksToWalk = context.waitFor(client -> hasBaritoneGoal(), 20);
+        final int ticksToWalk = this.context.waitFor(client -> this.hasBaritoneGoal(), 20);
         if (ticksToWalk > TICKS_TO_ACT) {
             throw new AssertionError(
                     "Expected the walk to start within "
@@ -323,10 +333,10 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
      * it.
      */
     private void assertCrosshairOffTheBed() {
-        String onBed =
-                context.computeOnClient(
+        final String onBed =
+                this.context.computeOnClient(
                         client -> {
-                            HitResult crosshair =
+                            final HitResult crosshair =
                                     client.player.raycastHitResult(1.0F, client.player);
                             return crosshair instanceof BlockHitResult looked
                                             && client.level
@@ -351,19 +361,20 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
      * relative coordinates in {@code /tp} resolve against the command source and would put the
      * player at the world spawn instead.
      */
-    private void standBetweenTheBeds(double x, double z) {
-        teleport(x, z, TOWARD_THE_RED_BED);
-        float yaw =
-                context.computeOnClient(
+    private void standBetweenTheBeds(final double x, final double z) {
+        this.teleport(x, z, TOWARD_THE_RED_BED);
+        final float yaw =
+                this.context.computeOnClient(
                         client -> {
-                            Vec3 eye = client.player.getEyePosition();
-                            float toRed = BedLook.yawTo(eye, Vec3.atCenterOf(redBed));
-                            float toBlue = BedLook.yawTo(eye, Vec3.atCenterOf(blueBed));
+                            final Vec3 eye = client.player.getEyePosition();
+                            final float toRed = BedLook.yawTo(eye, Vec3.atCenterOf(this.redBed));
+                            final float toBlue = BedLook.yawTo(eye, Vec3.atCenterOf(this.blueBed));
                             return BedLook.normalizeYaw(
                                     toRed + Mth.wrapDegrees(toBlue - toRed) / 2.0F);
                         });
-        command("tp @a " + x + " " + y + " " + z + " " + yaw + " " + LOOK_DOWN_AT_THE_FLOOR);
-        context.waitFor(
+        this.command(
+                "tp @a " + x + " " + this.y + " " + z + " " + yaw + " " + LOOK_DOWN_AT_THE_FLOOR);
+        this.context.waitFor(
                 client -> Math.abs(Mth.wrapDegrees(client.player.getYRot() - yaw)) < 1.0F, 40);
     }
 
@@ -378,8 +389,10 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
      *
      * @return what the use broke, or null when it would have been a normal right click
      */
-    private static @Nullable String unplayableUse(LocalPlayer player, BlockHitResult used) {
-        AttributeInstance blockRange = player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+    private static @Nullable String unplayableUse(
+            final LocalPlayer player, final BlockHitResult used) {
+        final AttributeInstance blockRange =
+                player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
         if (blockRange == null
                 || blockRange.getValue() != 4.5D
                 || !blockRange.getModifiers().isEmpty()) {
@@ -389,7 +402,8 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                             : blockRange.getValue() + " " + blockRange.getModifiers())
                     + " instead of vanilla's 4.5";
         }
-        AttributeInstance entityRange = player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
+        final AttributeInstance entityRange =
+                player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
         if (entityRange == null
                 || entityRange.getValue() != 3.0D
                 || !entityRange.getModifiers().isEmpty()) {
@@ -399,7 +413,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                             : entityRange.getValue() + " " + entityRange.getModifiers())
                     + " instead of vanilla's 3.0";
         }
-        HitResult crosshair = player.raycastHitResult(1.0F, player);
+        final HitResult crosshair = player.raycastHitResult(1.0F, player);
         if (!(crosshair instanceof BlockHitResult looked)
                 || looked.getType() != HitResult.Type.BLOCK) {
             return "the crosshair was on nothing, not on the bed at " + used.getBlockPos();
@@ -427,13 +441,14 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
      *
      * @return what the server saw instead, or null when the server's view was on the bed
      */
-    private static @Nullable String unseenByTheServer(Player player, BlockHitResult used) {
-        Vec3 eye = player.getEyePosition();
-        Vec3 end =
+    private static @Nullable String unseenByTheServer(
+            final Player player, final BlockHitResult used) {
+        final Vec3 eye = player.getEyePosition();
+        final Vec3 end =
                 eye.add(
                         player.calculateViewVector(player.getXRot(), player.getYRot())
                                 .scale(player.blockInteractionRange()));
-        BlockHitResult seen =
+        final BlockHitResult seen =
                 player.level()
                         .clip(
                                 new ClipContext(
@@ -459,39 +474,39 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                 + " arrived";
     }
 
-    private static boolean sameBed(Level level, BlockPos first, BlockPos second) {
+    private static boolean sameBed(final Level level, final BlockPos first, final BlockPos second) {
         return level.getBlockState(first).getBlock() instanceof BedBlock
                 && level.getBlockState(second).getBlock() instanceof BedBlock
                 && bedHead(level, first).equals(bedHead(level, second));
     }
 
-    private static BlockPos bedHead(Level level, BlockPos bed) {
-        BlockState state = level.getBlockState(bed);
+    private static BlockPos bedHead(final Level level, final BlockPos bed) {
+        final BlockState state = level.getBlockState(bed);
         return state.getValue(BedBlock.PART) == BedPart.HEAD
                 ? bed
                 : bed.relative(state.getValue(BedBlock.FACING));
     }
 
-    private void command(String command) {
-        server.runCommand(command);
+    private void command(final String command) {
+        this.server.runCommand(command);
     }
 
-    private void teleport(double x, double z, float yaw) {
-        teleport(x, z, yaw, LOOK_DOWN_AT_THE_FLOOR);
+    private void teleport(final double x, final double z, final float yaw) {
+        this.teleport(x, z, yaw, LOOK_DOWN_AT_THE_FLOOR);
     }
 
-    private void teleport(double x, double z, float yaw, float pitch) {
-        command("tp @a " + x + " " + y + " " + z + " " + yaw + " " + pitch);
-        BlockPos target = BlockPos.containing(x, y, z);
-        context.waitFor(client -> client.player.blockPosition().equals(target), 100);
+    private void teleport(final double x, final double z, final float yaw, final float pitch) {
+        this.command("tp @a " + x + " " + this.y + " " + z + " " + yaw + " " + pitch);
+        final BlockPos target = BlockPos.containing(x, this.y, z);
+        this.context.waitFor(client -> client.player.blockPosition().equals(target), 100);
     }
 
-    private void assertOutOfReach(String when) {
-        boolean outOfReach =
-                context.computeOnClient(
+    private void assertOutOfReach(final String when) {
+        final boolean outOfReach =
+                this.context.computeOnClient(
                         client ->
-                                !inReachOfEitherHalf(client.player, redBed)
-                                        && !inReachOfEitherHalf(client.player, blueBed));
+                                !inReachOfEitherHalf(client.player, this.redBed)
+                                        && !inReachOfEitherHalf(client.player, this.blueBed));
         if (!outOfReach) {
             throw new AssertionError(
                     "Expected the player to be out of reach of both beds " + when + ".");
@@ -499,9 +514,10 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
         ClientGameTestRecordingHud.log("Out of reach of both beds " + when);
     }
 
-    private void assertInReach(String when) {
-        boolean inReach =
-                context.computeOnClient(client -> inReachOfEitherHalf(client.player, redBed));
+    private void assertInReach(final String when) {
+        final boolean inReach =
+                this.context.computeOnClient(
+                        client -> inReachOfEitherHalf(client.player, this.redBed));
         if (!inReach) {
             throw new AssertionError("Expected the red bed to be in reach " + when + ".");
         }
@@ -512,23 +528,24 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
      * The mod measures reach to the nearer half of the bed, so the player may be in reach of the
      * foot and not the head.
      */
-    private static boolean inReachOfEitherHalf(LocalPlayer player, BlockPos head) {
-        BlockPos foot = head.relative(Direction.NORTH);
+    private static boolean inReachOfEitherHalf(final LocalPlayer player, final BlockPos head) {
+        final BlockPos foot = head.relative(Direction.NORTH);
         return AutoSleeper.inReach(player, head) || AutoSleeper.inReach(player, foot);
     }
 
-    private void assertStaysStill(String when, int ticks) {
-        Vec3 start = context.computeOnClient(client -> client.player.position());
-        float yaw = context.computeOnClient(client -> client.player.getYRot());
-        float pitch = context.computeOnClient(client -> client.player.getXRot());
-        context.waitTicks(ticks);
-        Vec3 moved = context.computeOnClient(client -> client.player.position().subtract(start));
+    private void assertStaysStill(final String when, final int ticks) {
+        final Vec3 start = this.context.computeOnClient(client -> client.player.position());
+        final float yaw = this.context.computeOnClient(client -> client.player.getYRot());
+        final float pitch = this.context.computeOnClient(client -> client.player.getXRot());
+        this.context.waitTicks(ticks);
+        final Vec3 moved =
+                this.context.computeOnClient(client -> client.player.position().subtract(start));
         if (moved.length() > 0.1D) {
             throw new AssertionError(
                     "Expected the player to stay put " + when + ", but they moved " + moved + ".");
         }
-        float yawAfter = context.computeOnClient(client -> client.player.getYRot());
-        float pitchAfter = context.computeOnClient(client -> client.player.getXRot());
+        final float yawAfter = this.context.computeOnClient(client -> client.player.getYRot());
+        final float pitchAfter = this.context.computeOnClient(client -> client.player.getXRot());
         if (Math.abs(yawAfter - yaw) > 1.0E-3F || Math.abs(pitchAfter - pitch) > 1.0E-3F) {
             throw new AssertionError(
                     "Expected the view to stay put "
@@ -543,47 +560,47 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                             + pitchAfter
                             + ".");
         }
-        assertSleepingPos(Optional.empty(), when);
-        int uses = serverBedUses.get();
+        this.assertSleepingPos(Optional.empty(), when);
+        final int uses = this.serverBedUses.get();
         if (uses != 0) {
             throw new AssertionError(
                     "Expected no bed use " + when + ", but the server saw " + uses + ".");
         }
         ClientGameTestRecordingHud.log("Nothing happened for " + ticks + " ticks " + when);
-        assertNoUnplayableUse();
+        this.assertNoUnplayableUse();
     }
 
-    private void fallAsleepIn(BlockPos bed, String when, int timeoutTicks) {
-        context.waitFor(client -> client.player.isSleeping(), timeoutTicks);
-        assertSleepingPos(Optional.of(bed), when);
-        assertNoUnplayableUse();
-        int clientUses = clientBedUses.get();
+    private void fallAsleepIn(final BlockPos bed, final String when, final int timeoutTicks) {
+        this.context.waitFor(client -> client.player.isSleeping(), timeoutTicks);
+        this.assertSleepingPos(Optional.of(bed), when);
+        this.assertNoUnplayableUse();
+        final int clientUses = this.clientBedUses.get();
         if (clientUses == 0) {
             throw new AssertionError(
                     "The client never ran a bed use "
                             + when
                             + ", so the look-at-bed and reach rules were not checked.");
         }
-        long dayTime =
-                context.computeOnClient(
+        final long dayTime =
+                this.context.computeOnClient(
                         client ->
                                 Math.floorMod(
                                         client.level.getDayTime(),
                                         SharedConstants.TICKS_PER_GAME_DAY));
         ClientGameTestRecordingHud.log(
                 "Asleep in the "
-                        + (bed.equals(redBed) ? "red" : "blue")
+                        + (bed.equals(this.redBed) ? "red" : "blue")
                         + " bed at "
                         + dayTime
                         + ": "
                         + clientUses
                         + " client and "
-                        + serverBedUses.get()
+                        + this.serverBedUses.get()
                         + " server use");
     }
 
     private void assertNoUnplayableUse() {
-        String unplayable = unplayableBedUse.get();
+        final String unplayable = this.unplayableBedUse.get();
         if (unplayable != null) {
             throw new AssertionError("AutoSleep used a bed as no player could: " + unplayable);
         }
@@ -592,28 +609,28 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     private void sleepThroughTheNight() {
         // Count from before the wake-up, so an attempt sent in the very tick the player wakes is
         // not missed.
-        serverBedUses.set(0);
-        clientBedUses.set(0);
-        context.waitFor(client -> !client.player.isSleeping(), WAKE_UP_TIMEOUT_TICKS);
+        this.serverBedUses.set(0);
+        this.clientBedUses.set(0);
+        this.context.waitFor(client -> !client.player.isSleeping(), WAKE_UP_TIMEOUT_TICKS);
         ClientGameTestRecordingHud.log("Woke up: the night was skipped");
-        assertStaysAwake("after waking up in the morning", AWAKE_CHECK_TICKS);
+        this.assertStaysAwake("after waking up in the morning", AWAKE_CHECK_TICKS);
     }
 
-    private void assertStaysAwake(String when, int ticks) {
-        context.waitTicks(ticks);
-        assertSleepingPos(Optional.empty(), when);
-        int uses = serverBedUses.get();
+    private void assertStaysAwake(final String when, final int ticks) {
+        this.context.waitTicks(ticks);
+        this.assertSleepingPos(Optional.empty(), when);
+        final int uses = this.serverBedUses.get();
         if (uses != 0) {
             throw new AssertionError(
                     "Expected no bed use " + when + ", but the server saw " + uses + ".");
         }
         ClientGameTestRecordingHud.log("Awake for " + ticks + " ticks " + when + ": no bed use");
-        assertNoUnplayableUse();
+        this.assertNoUnplayableUse();
     }
 
-    private void assertSleepingPos(Optional<BlockPos> expected, String when) {
-        Optional<BlockPos> actual =
-                context.computeOnClient(client -> client.player.getSleepingPos());
+    private void assertSleepingPos(final Optional<BlockPos> expected, final String when) {
+        final Optional<BlockPos> actual =
+                this.context.computeOnClient(client -> client.player.getSleepingPos());
         if (!actual.equals(expected)) {
             throw new AssertionError(
                     "Expected the player's bed "

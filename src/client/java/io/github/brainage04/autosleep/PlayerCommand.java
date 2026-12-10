@@ -10,43 +10,43 @@ final class PlayerCommand implements ICommand {
     private final ICommand command;
     private final AutoSleeper autoSleeper;
 
-    PlayerCommand(ICommand command, AutoSleeper autoSleeper) {
+    PlayerCommand(final ICommand command, final AutoSleeper autoSleeper) {
         this.command = command;
         this.autoSleeper = autoSleeper;
     }
 
     @Override
-    public void execute(String label, IArgConsumer args) {
-        autoSleeper.beforePlayerCommand();
+    public void execute(final String label, final IArgConsumer args) {
+        this.autoSleeper.beforePlayerCommand();
         try {
-            command.execute(label, args);
+            this.command.execute(label, args);
         } finally {
-            autoSleeper.afterPlayerCommand();
+            this.autoSleeper.afterPlayerCommand();
         }
     }
 
     @Override
-    public Stream<String> tabComplete(String label, IArgConsumer args) {
-        return command.tabComplete(label, args);
+    public Stream<String> tabComplete(final String label, final IArgConsumer args) {
+        return this.command.tabComplete(label, args);
     }
 
     @Override
     public String getShortDesc() {
-        return command.getShortDesc();
+        return this.command.getShortDesc();
     }
 
     @Override
     public List<String> getLongDesc() {
-        return command.getLongDesc();
+        return this.command.getLongDesc();
     }
 
     @Override
     public List<String> getNames() {
-        return command.getNames();
+        return this.command.getNames();
     }
 
     @Override
     public boolean hiddenFromHelp() {
-        return command.hiddenFromHelp();
+        return this.command.hiddenFromHelp();
     }
 }

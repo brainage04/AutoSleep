@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin {
     @Inject(method = "handleSetTime", at = @At("HEAD"), cancellable = true)
-    private void autosleep$holdTheTime(ClientboundSetTimePacket packet, CallbackInfo callback) {
+    private void autosleep$holdTheTime(
+            final ClientboundSetTimePacket packet, final CallbackInfo callback) {
         if (TimePacketHold.hold(packet)) {
             callback.cancel();
         }
@@ -21,7 +22,7 @@ public abstract class ClientPacketListenerMixin {
 
     @Inject(method = "handleLevelChunkWithLight", at = @At("HEAD"), cancellable = true)
     private void autosleep$holdTheChunk(
-            ClientboundLevelChunkWithLightPacket packet, CallbackInfo callback) {
+            final ClientboundLevelChunkWithLightPacket packet, final CallbackInfo callback) {
         if (ChunkPacketHold.hold(packet)) {
             callback.cancel();
         }

@@ -19,14 +19,14 @@ class AutoSleepMetadataTest {
 
     @Test
     void modIsDeclaredClientOnly() {
-        ModContainer mod =
+        final ModContainer mod =
                 FabricLoader.getInstance()
                         .getModContainer(AutoSleep.MOD_ID)
                         .orElseThrow(
                                 () ->
                                         new AssertionError(
                                                 "Expected AutoSleep to be loaded for tests."));
-        ModMetadata metadata = mod.getMetadata();
+        final ModMetadata metadata = mod.getMetadata();
 
         assertAll(
                 () -> assertEquals(AutoSleep.MOD_ID, metadata.getId()),
