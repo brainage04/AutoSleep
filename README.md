@@ -4,7 +4,7 @@ AutoSleep is a client-side only Fabric mod for Minecraft 1.21.11 that puts you t
 
 ## Features
 
-- **Bed choice**: finds the nearest bed within 24 blocks horizontally and 6 vertically that the game's bed rule lets you sleep in, which the mod reads from the integrated server in singleplayer and assumes from the dimension type on a server
+- **Bed choice**: finds the nearest bed within 24 blocks horizontally and 6 vertically, then checks its bed rule before walking to or using it, reading the rule from the integrated server in singleplayer and assuming it from the dimension type on a server
 - **Bed use**: puts your view on a bed in reach in one frame and right-clicks it on the next tick, only when the crosshair is on the bed itself, as your own right click does
 - **Walking**: Baritone walks you next to a bed out of reach without breaking or placing blocks or pouring water, and your own Baritone settings come back when the walk ends
 - **Your Baritone tasks first**: never starts a walk while a task of yours such as `#goto`, `#goal` or `#mine` is running, never cancels one, and a Baritone command of yours takes over when the mod is putting you to bed

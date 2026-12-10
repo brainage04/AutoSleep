@@ -2,6 +2,10 @@
 
 This page covers only what differs from [Building and GameTests](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/GRADLE_RUN_TASKS.md).
 
+This repo has a single loader, so the Gradle tasks run on the root project (`./gradlew build`, `./gradlew runClient`, `./gradlew spotlessApply`), not on `:fabric:` or `:neoforge:`.
+
+Its bespoke `release.yml` runs the strict build and the client GameTests with a read-only token and publishes to GitHub only, with no NeoForge, Modrinth or CurseForge upload.
+
 ## Building
 
 - JDK 25 to run Gradle. The mod itself targets Java 21
