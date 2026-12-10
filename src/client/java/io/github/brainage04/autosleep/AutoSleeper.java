@@ -114,8 +114,8 @@ public final class AutoSleeper {
     static final int TIME_SYNC_TICKS = 20;
 
     /**
-     * Ticks until the next attempt, counted on {@link EnumClock#PLAYER}: {@link #tick} returns before
-     * the count in any other tick, as the mod cannot right-click then.
+     * Ticks until the next attempt, counted on {@link EnumClock#PLAYER}: {@link #tick} returns
+     * before the count in any other tick, as the mod cannot right-click then.
      */
     private int cooldownTicks;
 
@@ -154,8 +154,8 @@ public final class AutoSleeper {
 
     /**
      * Ticks since the first "monsters nearby" refusal of {@link #notSafe}, counted on {@link
-     * EnumClock#WORLD} while the player is in that world: a monster can leave while a screen is open,
-     * but not while the game is paused.
+     * EnumClock#WORLD} while the player is in that world: a monster can leave while a screen is
+     * open, but not while the game is paused.
      */
     private int notSafeTicks;
 

@@ -18,7 +18,8 @@ final class BedLook {
      * (+X).
      */
     static float yawTo(final Vec3 eye, final Vec3 target) {
-        return (float) Math.toDegrees(Mth.atan2(target.z - eye.z, target.x - eye.x)) - QUARTER_TURN_DEGREES;
+        return (float) Math.toDegrees(Mth.atan2(target.z - eye.z, target.x - eye.x))
+                - QUARTER_TURN_DEGREES;
     }
 
     /**
