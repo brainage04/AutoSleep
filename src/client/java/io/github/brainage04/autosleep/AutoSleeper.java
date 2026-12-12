@@ -109,6 +109,7 @@ public final class AutoSleeper {
     AutoSleeper() {
         final Settings settings = BaritoneAPI.getSettings();
         this.playerChatControl = settings.chatControl.value;
+        // Let chat like "help me" reach the server (SafeguardsClientGameTest.java:277-288).
         settings.chatControl.value = false;
         this.wrapCommands();
         baritone()
@@ -346,6 +347,7 @@ public final class AutoSleeper {
         final Registry<ICommand> registry = baritone().getCommandManager().getRegistry();
         final List<ICommand> commands = new ArrayList<>(registry.entries);
         commands.forEach(registry::unregister);
+        // Baritone prepends commands, so reverse to keep precedence (Registry.java:71-78).
         for (ICommand command : commands.reversed()) {
             registry.register(new PlayerCommand(command, this));
         }
