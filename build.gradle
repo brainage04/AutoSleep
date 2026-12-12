@@ -16,15 +16,12 @@ base {
 }
 
 repositories {
-	// Loom / Minecraft / Fabric
 	mavenCentral()
 	maven { url = "https://libraries.minecraft.net" }
 	maven { url = "https://maven.fabricmc.net/" }
 
-	// DevAuth
 	maven { url = "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1" }
 
-	// Baritone publishes its Fabric jars only as GitHub release assets.
 	exclusiveContent {
 		forRepository {
 			ivy {
@@ -37,7 +34,6 @@ repositories {
 		filter { includeGroup "cabaletta" }
 	}
 
-	// Baritone's own dependency, nested in its jar; Loom strips nested jars from development dependencies.
 	exclusiveContent {
 		forRepository {
 			maven {
@@ -56,10 +52,8 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 
-	// DevAuth
 	modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:1.2.2")
 
-	// Walks the player to a bed out of reach; shipped inside the mod's jar, nether-pathfinder included.
 	modImplementation "cabaletta:baritone-api-fabric:${project.baritone_version}"
 	include "cabaletta:baritone-api-fabric:${project.baritone_version}"
 	modRuntimeOnly "dev.babbaj:nether-pathfinder:${project.nether_pathfinder_version}"
@@ -95,14 +89,8 @@ loom {
 
 	runs {
 		matching { it.name == "clientGameTest" }.configureEach {
-			// A 1080p window, so client GameTest recordings fill a 1920x1080 screen as the other mods' do. At GUI
-			// scale 3 that is 640x360 GUI pixels: the same overlay size these recordings have always had at 1280x720
-			// and scale 2, only sharper.
 			programArgs "--width", "1920", "--height", "1080"
-			// A host whose DevAuth config enables it would otherwise wait forever for a Microsoft login.
 			vmArg "-Ddevauth.enabled=false"
-			// A take on the GPU display fails unless the client draws with the card: a silent fallback to software
-			// rendering would be a slow recording that looks like a GPU one.
 			vmArg "-Dautosleep.requireNvidia=" + (providers.gradleProperty("autosleepRequireNvidia").getOrElse("false"))
 		}
 	}
@@ -118,10 +106,6 @@ fabricApi {
 	}
 }
 
-// Film-only code (the recording HUDs, the bed framing checks, the take's renderer check) goes in src/recording, laid
-// out as MinecraftModConventions lays it out for 26.3 mods (ProductionGameTestsPlugin#registerRecordingSourceSet in
-// 3.4.0, which only its production-gametests plugin registers): the film compiles against what a GameTest compiles
-// against, the GameTests compile against the film, and the film loads as part of the GameTest mod.
 def gametestSourceSet = sourceSets.gametest
 sourceSets {
 	recording {
@@ -139,9 +123,6 @@ dependencies {
 	gametestRuntimeOnly files(sourceSets.recording.output)
 }
 
-// The source checks MinecraftModConventions' fabric-mod-conventions plugin registers on its mods. That plugin applies
-// the non-remapping Loom (FabricModConventionsPlugin.java:46 in 3.4.0), which cannot build 1.21.11; the checks only read
-// sources and the Minecraft jars.
 VanillaIdentityCheck.register(project)
 VanillaTagIdentitiesCheck.register(project, loom.namedMinecraftJars)
 WorldHeightCheck.register(project)
@@ -162,7 +143,6 @@ tasks.named("processGametestResources") {
 }
 
 def clientGameTestRunDir = layout.buildDirectory.dir("run/clientGameTest")
-// GUI scale 3 at 1920x1080 is the same 640x360 GUI as scale 2 at 1280x720; the sound device is the recorder's sink.
 def recordingGuiScale = providers.gradleProperty("autosleepGuiScale").orElse("3")
 def recordingSoundDevice = providers.gradleProperty("autosleepSoundDevice").orElse("")
 
@@ -233,7 +213,6 @@ java {
 jar {
 	inputs.property "archivesName", project.base.archivesName
 
-	// The LGPL text and the notice cover the Baritone jar nested in this one.
 	from(files("LICENSE", "NOTICE", "COPYING", "COPYING.LESSER")) {
 		rename { "${it}_${inputs.properties.archivesName}"}
 	}

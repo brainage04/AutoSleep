@@ -5,7 +5,6 @@ import baritone.api.command.argument.IArgConsumer;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** A Baritone command that runs with the player's own settings; see {@link AutoSleeper}. */
 final class PlayerCommand implements ICommand {
     private final ICommand command;
     private final AutoSleeper autoSleeper;

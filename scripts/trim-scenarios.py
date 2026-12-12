@@ -23,12 +23,9 @@ import subprocess
 import sys
 
 MARKER = re.compile(r"\[CLIENT_GAMETEST_RECORDER\] (\d{13}) (.*)$")
-# The caption of a step is drawn in the frame after the step marker, and the last frames of a cut should still show the
-# result the caption promises.
 LEAD = 0.10
 FADE_SECONDS = 0.03
 LOUDNESS_TARGET = -20.0
-# Half a dB under the -1.5 dBFS the delivered file may reach, as margin for the AAC encode.
 TRUE_PEAK_CEILING = -2.0
 QUIET_AT_CUT_DB = -45.0
 
@@ -43,9 +40,6 @@ class Segment:
         self.caption = caption
 
 
-# Each scenario is one shot: its setup by day, where the mod must do nothing, then nightfall on the same setup and what
-# the mod does. A clip ends on the first of its end markers that the log has after its step marker, and holds long
-# enough after it that the "on" half runs about as long as the "off" half.
 SEGMENTS = [
     Segment("1. out-of-reach", ("Asleep in the red bed",), 0.9,
             "Day, the red bed 4.5 blocks away: nothing happens. Night falls: it walks to the bed at once and sleeps."),

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Cuts the AutoSleep showcase out of a recorded client GameTest run, writes the sidecar beside it, and measures the
-# result. Run from the repository root after the recording job has fetched build/recording/.
-#
-#   finalize-recording.sh OUT_TAG JOB_PEAK_MEMORY
 set -uo pipefail
 
 recordings=${AUTOSLEEP_RECORDINGS:-/home/thomas/agent-work/recordings-20261030}

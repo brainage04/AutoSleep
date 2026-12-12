@@ -8,13 +8,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 
 public class AutoSleepClient implements ClientModInitializer {
-    /**
-     * Baritone's standalone jar has the same mod id and version as the API jar AutoSleep bundles,
-     * and Fabric Loader ranks a jar in the mods folder above a nested one, whatever the version
-     * (ModPrioSorter.java:152-160 in Fabric Loader 0.19.2, "root mods first"), so the standalone
-     * jar replaces the bundled one. It obfuscates the API: its v1.17.0 release asset has no {@code
-     * baritone/api/BaritoneAPI.class}.
-     */
     static final String BARITONE_API_CLASS = "baritone.api.BaritoneAPI";
 
     static final String DISABLED_MESSAGE = "autosleep.message.disabled";
@@ -44,7 +37,6 @@ public class AutoSleepClient implements ClientModInitializer {
         }
     }
 
-    /** Leaves the game alone and tells the player why, once, when they first join a world. */
     private static void disable() {
         AutoSleep.LOGGER.error(
                 "{} is off: it needs Baritone's API ({}) from the baritone-api-fabric jar it bundles,"
