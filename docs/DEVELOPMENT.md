@@ -22,7 +22,7 @@ runs the Fabric-aware metadata tests, the `BedLook` turn tests and `BaritoneMiss
 
 The client GameTests in `src/gametest` run these steps in order. Each step's number and id show in the recording panel in the top-right corner (a 1.21.11 port of MinecraftModConventions' recording HUD), and the log has a `[CLIENT_GAMETEST_RECORDER]` line for it. The top-left panel shows the day time out of 24000, the Overworld's night by the clock, the dimension, and whether the client sees it as night.
 
-`AutoSleepClientGameTest` starts a dedicated server without the mod, joins it and loads a saved scene, `src/gametest/resources/data/autosleep_test/structure/bedroom.nbt`: an oak plank floor with the red bed's head at `(0, surface, 8)` and the blue bed's at `(10, surface, 8)`, facing south, out of reach of the player. Edit the scene with a structure block and keep `SCENE_CORNER_FROM_RED_BED` in step. Film-only code (`Showcase`, the two HUD panels and `AutoSleepRecordingClient`) lives in `src/recording` and is loaded by `build.gradle` as part of the GameTest mod. Anything a test asserts about the mod stays in `src/gametest`. Each step is one setup filmed twice: about two seconds by day, where the mod must do nothing, then nightfall on the same setup, where it must act at once.
+`AutoSleepClientGameTest` starts a dedicated server without the mod, joins it and loads a saved scene, `src/gametest/resources/data/autosleep_test/structure/bedroom.nbt`: an oak plank floor with the red bed's head at `(0, surface, 8)` and the blue bed's at `(10, surface, 8)`, facing south, out of reach of the player. Edit the scene with a structure block and keep `SCENE_CORNER_FROM_RED_BED` in step. Each scenario is placed and set to day before its step marker, so nothing is set up on camera. Film-only code (`Showcase`, the two HUD panels and `AutoSleepRecordingClient`) lives in `src/recording` and is loaded by `build.gradle` as part of the GameTest mod. Anything a test asserts about the mod stays in `src/gametest`. Each step is one setup filmed twice: about two seconds by day, where the mod must do nothing, then nightfall on the same setup, where it must act at once.
 
 |Step|Id|Situation|By day|At nightfall|
 |---|---|---|---|---|
@@ -126,7 +126,7 @@ nomad-heavy --host server2 --mem 10G --lock "$PWD/.gametest.lock" \
   --checkout "$PWD" --fetch build/recording/ --fetch build/run/clientGameTest/logs/ \
   --fetch build/libs/ -- env AUTOSLEEP_RECORDING_DISPLAY=:1 scripts/record-client-gametest.sh
 
-# Headless client GameTests without recording
+# Headless client GameTests without recording (never --quick: client runs are not quick jobs)
 nomad-heavy --mem 8G --lock "$PWD/.gametest.lock" --checkout "$PWD" -- \
   xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew --no-daemon runClientGameTest
 ```
