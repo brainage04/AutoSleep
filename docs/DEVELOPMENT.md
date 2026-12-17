@@ -8,7 +8,9 @@ Its bespoke `release.yml` runs the strict build and the client GameTests with a 
 
 ## Building
 
-- JDK 25 to run Gradle. The mod itself targets Java 21
+- Target: Minecraft 1.21.11, Fabric, client-only (servers need nothing).
+- JDK 25 to run Gradle. The mod itself targets Java 21.
+- Decompiled source lives in `~/agent-work/mc-src/1.21.11/merged/`. Vanilla decides beds through the `BED_RULE` environment attribute (`BedBlock#useWithoutItem`, `ServerPlayer#startSleepInBed`), which is not synced to clients (`EnvironmentAttributes.java:105`), so the client level reads the default rule. The `AutoSleeper` class comment explains the singleplayer and remote routes.
 
 ## Testing
 
@@ -20,7 +22,7 @@ runs the Fabric-aware metadata tests, the `BedLook` turn tests and `BaritoneMiss
 
 The client GameTests in `src/gametest` run these steps in order. Each step's number and id show in the recording panel in the top-right corner (a 1.21.11 port of MinecraftModConventions' recording HUD), and the log has a `[CLIENT_GAMETEST_RECORDER]` line for it. The top-left panel shows the day time out of 24000, the Overworld's night by the clock, the dimension, and whether the client sees it as night.
 
-`AutoSleepClientGameTest` starts a dedicated server without the mod, joins it and loads a saved scene, `data/autosleep_test/structure/bedroom.nbt`: an oak plank floor with a red and a blue bed ten blocks apart, out of reach of the player. Each step is one setup filmed twice: about two seconds by day, where the mod must do nothing, then nightfall on the same setup, where it must act at once.
+`AutoSleepClientGameTest` starts a dedicated server without the mod, joins it and loads a saved scene, `src/gametest/resources/data/autosleep_test/structure/bedroom.nbt`: an oak plank floor with the red bed's head at `(0, surface, 8)` and the blue bed's at `(10, surface, 8)`, facing south, out of reach of the player. Edit the scene with a structure block and keep `SCENE_CORNER_FROM_RED_BED` in step. Film-only code (`Showcase`, the two HUD panels and `AutoSleepRecordingClient`) lives in `src/recording` and is loaded by `build.gradle` as part of the GameTest mod. Anything a test asserts about the mod stays in `src/gametest`. Each step is one setup filmed twice: about two seconds by day, where the mod must do nothing, then nightfall on the same setup, where it must act at once.
 
 |Step|Id|Situation|By day|At nightfall|
 |---|---|---|---|---|
@@ -110,7 +112,21 @@ The client GameTest window is 1920x1080 at GUI scale 3, so it fills that screen 
 
 `scripts/record-client-gametest.sh` builds the mod, runs the unit tests and records the client GameTests the same way into `build/recording/raw.mp4`.
 On a host with a GPU display for recordings, name it in `AUTOSLEEP_RECORDING_DISPLAY` (`:1`) or in `/etc/gametest-recording-display` (`:1 NVIDIA`): the run then draws on that display, holds it under `/tmp/.gtr-recording-display-1.lock` for the whole take, and fails unless the client reports an NVIDIA renderer.
-When a PulseAudio server is reachable it also records the game's sound: the game plays into a private null sink named `autosleep_recording_<timestamp>`, ffmpeg records that sink's monitor as 32-bit float into `build/recording/raw-audio.wav`, and the sink is removed afterwards, so the desktop's own output is never touched.
+When a PulseAudio server is reachable it also records the game's sound: the game plays into a private null sink at 0.00 dB (`audio-sink-inputs.txt`), ffmpeg records that sink's monitor as 32-bit float (`-c:a pcm_f32le` before `-i`, avoiding 16-bit detail loss on -42 dBFS footsteps) into `build/recording/raw-audio.wav`, and the sink is removed afterwards, so the desktop's own output is never touched. Footsteps play at 0.15 volume (`Entity.java:1328`), so keep capture at unity rather than adding a fixed capture gain. The scene uses a plank floor because grass steps put 92% of their energy above 4 kHz compared with 0.2% for wood steps.
 Without one (or with `AUTOSLEEP_RECORDING_AUDIO=off`) it records video only and says so.
 Every step and observation the test makes prints a `[CLIENT_GAMETEST_RECORDER] <epoch millis>` line into the game log. With `ffmpeg-start` (the capture's epoch) those lines date each scenario in the recording.
-`scripts/trim-scenarios.py` cuts the scenarios out of the raw capture on those lines, fades every cut for 30 ms, and raises the game's sound by one linear gain, the smaller of the two that reach -20 LUFS and a -2 dBFS true peak, so nothing compresses or limits it. `scripts/finalize-recording.sh` runs the cut, writes the sidecar beside the video and measures the result.
+`scripts/trim-scenarios.py` cuts the scenarios out of the raw capture on those lines, fades every cut for 30 ms, and raises the game's sound by one linear gain, the smaller of the two that reach -20 LUFS and a -2 dBFS true peak, so nothing compresses or limits it. `scripts/finalize-recording.sh <tag> <peak memory>` runs the cut, writes the video and sidecar into `~/agent-work/recordings-<date>/`, and prints the audio levels and new-images-per-second measurement.
+
+From the repo root on Nomad (`nomad-heavy`):
+
+```shell
+# Recording on server2 GPU display :1 (3.9-5G peak measured 11 Nov 2026, ~4-5 min)
+nomad-heavy --host server2 --mem 10G --lock "$PWD/.gametest.lock" \
+  --lock /tmp/autosleep-dedicated-server.lock --lock /tmp/gpu-recording-queue.lock \
+  --checkout "$PWD" --fetch build/recording/ --fetch build/run/clientGameTest/logs/ \
+  --fetch build/libs/ -- env AUTOSLEEP_RECORDING_DISPLAY=:1 scripts/record-client-gametest.sh
+
+# Headless client GameTests without recording
+nomad-heavy --mem 8G --lock "$PWD/.gametest.lock" --checkout "$PWD" -- \
+  xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew --no-daemon runClientGameTest
+```
