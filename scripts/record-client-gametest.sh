@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the mod, runs the unit tests, then runs the client GameTests while ffmpeg records the screen and the game's
-# sound. Run from the repository root, through nomad-heavy (see docs/DEVELOPMENT.md).
+# sound. Run from the repo root, through nomad-heavy (see docs/DEVELOPMENT.md).
 #
 # Screen: the GPU display named by AUTOSLEEP_RECORDING_DISPLAY, or by the host file /etc/gametest-recording-display
 # ("<display> [expected-renderer]", e.g. ":1 NVIDIA"). That display is held for the whole run by an exclusive lock, and
