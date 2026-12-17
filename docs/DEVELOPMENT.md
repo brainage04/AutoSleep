@@ -8,9 +8,9 @@ Its bespoke `release.yml` runs the strict build and the client GameTests with a 
 
 ## Building
 
-- Target: Minecraft 1.21.11, Fabric, client-only (servers need nothing).
-- JDK 25 to run Gradle. The mod itself targets Java 21.
-- Decompiled source lives in `~/agent-work/mc-src/1.21.11/merged/`. Vanilla decides beds through the `BED_RULE` environment attribute (`BedBlock#useWithoutItem`, `ServerPlayer#startSleepInBed`), which is not synced to clients (`EnvironmentAttributes.java:105`), so the client level reads the default rule. The `AutoSleeper` class comment explains the singleplayer and remote routes.
+- Target: Minecraft 1.21.11, Fabric, client-only (servers need nothing)
+- JDK 25 to run Gradle. The mod itself targets Java 21
+- Decompiled source lives in `~/agent-work/mc-src/1.21.11/merged/`: vanilla decides beds through the `BED_RULE` environment attribute (`BedBlock#useWithoutItem`, `ServerPlayer#startSleepInBed`), which is not synced to clients (`EnvironmentAttributes.java:105`), so the client level reads the default rule (see the `AutoSleeper` class comment for the singleplayer and remote routes)
 
 ## Testing
 
