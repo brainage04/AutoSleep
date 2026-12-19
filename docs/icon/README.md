@@ -74,7 +74,7 @@ Each render writes `candidates/candidate-<b|c>.png`, the packed scene `candidate
 | `manifest.json` | per candidate: method, script, sources, and size, bytes, sha256 and pixel sha256 of the master and the in-jar copy |
 | `candidates/` | A's three PNGs, the 128 px copies of B and C, and the B and C scenes and metadata |
 
-The B and C masters (about 0.9 MB and 1 MB) and the review sheet (1.5 MB) are not committed. The commands below rebuild them, and a copy of the candidates and the sheet is in `~/agent-work/autosleep-icon/` on thomas-pc.
+The B and C masters (about 0.9 MB and 1 MB) and the review sheet (1.5 MB) are not committed. The commands below rebuild them.
 
 ## Regenerating
 

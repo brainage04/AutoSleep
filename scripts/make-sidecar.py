@@ -4,7 +4,7 @@
 Takes the segments the trim script printed, turns their durations into frame ranges of the joined video, and fills in the
 hash, duration, frame count and resolution from the file itself.
 
-    make-sidecar.py --video OUT.mp4 --segments segments.json --out OUT.json --host thomas-server2 \
+    make-sidecar.py --video OUT.mp4 --segments segments.json --out OUT.json --host HOSTNAME \
         --peak "8.1G" --commit abc1234 --raw RAW.mp4 --note "..." [--audio]
 """
 from __future__ import annotations
@@ -77,7 +77,7 @@ def main() -> None:
                   "every cut"
                   if has_audio else "none"),
         "ownerAsks": args.ask,
-        "repository": "AutoSleep, branch rec2 (GitHub brainage04/AutoSleep), /home/thomas/01_TM/Coding/Minecraft/AutoSleep",
+        "repository": "AutoSleep, branch rec2 (GitHub brainage04/AutoSleep)",
         "commits": args.commit,
         "recordedOn": args.host,
         "jobPeakMemory": args.peak,
