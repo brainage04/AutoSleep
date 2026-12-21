@@ -2,7 +2,7 @@
 
 ## Status
 
-The current icon is the v5 indoor close-up render from the foot side. `docs/icon/icon.png` and `src/main/resources/assets/autosleep/icon.png` are byte-identical 512 x 512 8-bit RGBA copies, 406180 bytes, sha256 `1c35137898f8d4d31b6e6a63ee1f41ff4c58fc84f02c30a0aa77ba73693fbc38`. Both `src/main/resources/fabric.mod.json` and `src/gametest/resources/fabric.mod.json` declare `"icon": "assets/autosleep/icon.png"`.
+The current icon is the v5 indoor close-up render straight on. `docs/icon/icon.png` and `src/main/resources/assets/autosleep/icon.png` are byte-identical 512 x 512 8-bit RGB copies, 323086 bytes, sha256 `daca558185aa65c5257eaa1a219c32011654b30d6152b71a2db57845f10d2703`. Both `src/main/resources/fabric.mod.json` and `src/gametest/resources/fabric.mod.json` declare `"icon": "assets/autosleep/icon.png"`.
 
 The owner previously picked candidate A on 13 Nov 2026.
 
