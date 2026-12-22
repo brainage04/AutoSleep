@@ -174,7 +174,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
             // one and show that the mod picks the nearest bed rather than a fixed one.
             this.redBed = new BlockPos(0, this.y, 8);
             this.blueBed = new BlockPos(10, this.y, 8);
-            this.houseBed = new BlockPos(HOUSE_X, this.y + 1, 8);
+            this.houseBed = new BlockPos(HOUSE_X, this.y + 1, 10);
             server.runOnServer(
                     minecraftServer -> {
                         this.placeScene(minecraftServer.overworld());
@@ -365,10 +365,11 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     /** A raised house with a glass front, so its bed is in view: stairs, a door, then the bed. */
     private void buildHouse(final ServerLevel level) {
         final BlockPos corner = new BlockPos(HOUSE_X - 2, this.y, 4);
-        for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(4, 0, 6))) {
+        for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(4, 0, 8))) {
             level.setBlockAndUpdate(pos, Blocks.SPRUCE_PLANKS.defaultBlockState());
         }
-        for (BlockPos pos : BlockPos.betweenClosed(corner.offset(0, 1, 1), corner.offset(4, 3, 1))) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(corner.offset(0, 1, 1), corner.offset(4, 3, 1))) {
             level.setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState());
         }
         final BlockPos door = new BlockPos(HOUSE_X, this.y + 1, 5);
