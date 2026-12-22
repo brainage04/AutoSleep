@@ -24,7 +24,7 @@ unset WAYLAND_DISPLAY
 
 export OUT=build/recording
 export SCREEN=1920x1080
-export FPS=30
+export FPS=60
 export AUTOSLEEP_GUI_SCALE=3
 export AUTOSLEEP_APP_ID="autosleep.gametest.$$"
 

@@ -2,6 +2,7 @@ package io.github.brainage04.autosleep;
 
 import static io.github.brainage04.autosleep.ClientGameTestRecordingHud.step;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -28,8 +29,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -95,6 +99,16 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
      */
     private static final float BESIDE_THE_RED_BED = 30.0F;
 
+    /** Farther from the other two beds than from its own. */
+    private static final int HOUSE_X = 22;
+
+    private static final int WALK_BEFORE_THE_KEY_TICKS = 12;
+    private static final int SIDESTEP_TICKS = 6;
+    private static final int IN_BED_TICKS = 20;
+
+    /** The sky takes about five seconds to darken before the walk can start. */
+    private static final int THUNDER_TIMEOUT_TICKS = 400;
+
     private static final float LOOK_DOWN_AT_THE_FLOOR = 12.0F;
     private static final float LOOK_DOWN_AT_THE_BED = 22.0F;
 
@@ -106,6 +120,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     private int y;
     private BlockPos redBed;
     private BlockPos blueBed;
+    private BlockPos houseBed;
 
     @Override
     public void runTest(final ClientGameTestContext context) {
@@ -159,7 +174,12 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
             // one and show that the mod picks the nearest bed rather than a fixed one.
             this.redBed = new BlockPos(0, this.y, 8);
             this.blueBed = new BlockPos(10, this.y, 8);
-            server.runOnServer(minecraftServer -> this.placeScene(minecraftServer.overworld()));
+            this.houseBed = new BlockPos(HOUSE_X, this.y + 1, 8);
+            server.runOnServer(
+                    minecraftServer -> {
+                        this.placeScene(minecraftServer.overworld());
+                        this.buildHouse(minecraftServer.overworld());
+                    });
             this.command("gamemode survival @a");
             this.command("weather clear");
             this.command("time set day");
@@ -243,6 +263,56 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
             this.fallAsleepIn(
                     this.redBed, "when the red bed is nearest", WALK_AND_SLEEP_TIMEOUT_TICKS);
             this.sleepThroughTheNight();
+
+            this.teleport(HOUSE_X + 0.5D, 0.5D, TOWARD_THE_RED_BED);
+            this.startScenario(
+                    "house",
+                    "Day, a green bed up the stairs and behind a door: nothing happens.",
+                    "Night falls: it climbs the stairs, opens the door and sleeps.");
+            this.assertStaysStill("by day, outside the house", DAY_CHECK_TICKS);
+            this.nightFalls();
+            this.assertWalksAtOnce();
+            this.fallAsleepIn(
+                    this.houseBed, "when the bed is in the house", WALK_AND_SLEEP_TIMEOUT_TICKS);
+            this.sleepThroughTheNight();
+
+            this.teleport(0.5D, 0.5D, TOWARD_THE_RED_BED);
+            this.startScenario(
+                    "you-first",
+                    "Night falls and it starts to walk.",
+                    "You press a movement key: it stops and leaves you up tonight.");
+            this.nightFalls();
+            this.assertWalksAtOnce();
+            context.waitTicks(WALK_BEFORE_THE_KEY_TICKS);
+            context.getInput().holdKeyFor(options -> options.keyLeft, SIDESTEP_TICKS);
+            this.assertStaysAwake("after you moved", AWAKE_CHECK_TICKS);
+
+            this.command("time set day");
+            context.waitTicks(DAY_CHECK_TICKS);
+            this.teleport(0.5D, IN_REACH_OF_THE_RED_BED_Z, TOWARD_THE_RED_BED);
+            this.startScenario(
+                    "stay-up",
+                    "Night falls and it puts you to bed.",
+                    "You leave the bed: it leaves you up until tomorrow.");
+            this.nightFalls();
+            this.fallAsleepIn(this.redBed, "before you leave the bed", 40);
+            context.waitTicks(IN_BED_TICKS);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            context.waitFor(client -> !client.player.isSleeping(), 40);
+            this.serverBedUses.set(0);
+            this.clientBedUses.set(0);
+            this.assertStaysAwake("after you left the bed", AWAKE_CHECK_TICKS);
+
+            this.command("time set day");
+            context.waitTicks(DAY_CHECK_TICKS);
+            this.teleport(0.5D, RED_BED_FOUR_AND_A_HALF_BLOCKS_AWAY_Z, TOWARD_THE_RED_BED);
+            this.startScenario(
+                    "thunderstorm",
+                    "Day and clear: nothing happens.",
+                    "A thunderstorm comes: it walks to the bed and sleeps.");
+            this.assertStaysStill("on a clear day", DAY_CHECK_TICKS);
+            this.command("weather thunder");
+            this.fallAsleepIn(this.redBed, "in the thunderstorm", THUNDER_TIMEOUT_TICKS);
             Showcase.hold(context);
         }
     }
@@ -290,6 +360,35 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                             + this.blueBed
                             + ".");
         }
+    }
+
+    /** A raised house with a glass front, so its bed is in view: stairs, a door, then the bed. */
+    private void buildHouse(final ServerLevel level) {
+        final BlockPos corner = new BlockPos(HOUSE_X - 2, this.y, 4);
+        for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(4, 0, 6))) {
+            level.setBlockAndUpdate(pos, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(corner.offset(0, 1, 1), corner.offset(4, 3, 1))) {
+            level.setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState());
+        }
+        final BlockPos door = new BlockPos(HOUSE_X, this.y + 1, 5);
+        level.setBlockAndUpdate(
+                door.offset(0, -1, -2),
+                Blocks.SPRUCE_STAIRS
+                        .defaultBlockState()
+                        .setValue(StairBlock.FACING, Direction.SOUTH));
+        final BlockState lower =
+                Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        level.setBlock(door, lower, Block.UPDATE_CLIENTS);
+        level.setBlock(
+                door.above(),
+                lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER),
+                Block.UPDATE_CLIENTS);
+        final BlockState foot =
+                Blocks.GREEN_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
+        level.setBlock(this.houseBed.north(), foot, Block.UPDATE_CLIENTS);
+        level.setBlock(
+                this.houseBed, foot.setValue(BedBlock.PART, BedPart.HEAD), Block.UPDATE_CLIENTS);
     }
 
     /**
@@ -585,7 +684,9 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                                         SharedConstants.TICKS_PER_GAME_DAY));
         ClientGameTestRecordingHud.log(
                 "Asleep in the "
-                        + (bed.equals(this.redBed) ? "red" : "blue")
+                        + (bed.equals(this.redBed)
+                                ? "red"
+                                : bed.equals(this.blueBed) ? "blue" : "green")
                         + " bed at "
                         + dayTime
                         + ": "

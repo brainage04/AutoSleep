@@ -143,7 +143,7 @@ tasks.register("prepareClientGameTestRun") {
 				improvedTransparency   : "false",
 				joinedFirstServer      : "true",
 				maxAnisotropyBit       : "1",
-				maxFps                 : "30",
+				maxFps                 : "60",
 				menuBackgroundBlurriness: "0",
 				mipmapLevels           : "0",
 				narrator               : "0",

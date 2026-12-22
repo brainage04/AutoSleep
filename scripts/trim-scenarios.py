@@ -52,6 +52,15 @@ SEGMENTS = [
     Segment("4. nearest-bed-red", ("Asleep in the red bed",), 0.9,
             "Day, the same two beds, the red one nearer: nothing happens. Night falls: it walks to the red bed and"
             " sleeps."),
+    Segment("5. house", ("Asleep in the green bed",), 0.9,
+            "Day, a green bed up the stairs and behind a door: nothing happens. Night falls: it climbs the stairs, opens"
+            " the door and sleeps."),
+    Segment("6. you-first", ("Awake for",), 0.0,
+            "Night falls and it starts to walk. You press a movement key: it stops and leaves you up tonight."),
+    Segment("7. stay-up", ("Awake for",), 0.0,
+            "Night falls and it puts you to bed. You leave the bed: it leaves you up until tomorrow."),
+    Segment("8. thunderstorm", ("Asleep in the red bed",), 0.9,
+            "Day and clear: nothing happens. A thunderstorm comes: it walks to the bed and sleeps."),
 ]
 
 
