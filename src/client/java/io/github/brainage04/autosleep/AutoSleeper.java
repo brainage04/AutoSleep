@@ -153,6 +153,7 @@ public final class AutoSleeper {
         final boolean playerCanAct = counts(minecraft, EnumClock.PLAYER);
         if (this.walk != null && !playerCanAct) {
             this.walker.release(player);
+            discardMovementPresses(minecraft.options);
         } else if (this.walk != null) {
             final Walk current = this.walk;
             if (movementKeyPressed(minecraft.options)) {
@@ -422,7 +423,9 @@ public final class AutoSleeper {
             final LocalPlayer player,
             final Question bed,
             final BlockPos target) {
-        if (!player.onGround() && !player.isInWater() || player.isPassenger()) {
+        if (!player.onGround() && !player.isInWater()
+                || player.isPassenger()
+                || this.walker.brakes()) {
             return;
         }
         final boolean newWalk = this.walk == null || !this.walk.bed().equals(bed);

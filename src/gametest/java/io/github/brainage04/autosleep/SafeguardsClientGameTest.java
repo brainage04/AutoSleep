@@ -948,15 +948,24 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.standAt(CENTRE, 180.0F);
         step(
                 "moving-ends-the-walk",
-                "Midnight, two beds out of reach; the player presses a movement key during the walk"
-                        + " to the nearer one",
-                "Stops, says so once, uses no bed for the rest of the night, and sleeps the next"
+                "Midnight, two beds out of reach; the player holds a movement key during the walk"
+                        + " to the nearer one, and taps it on the second night",
+                "Stops, says so once, uses no bed for the rest of the night, and sleeps the third"
                         + " night");
+        this.stopsTheWalkWith(
+                () -> this.context.getInput().holdKeyFor(options -> options.keyLeft, 2));
+        // Down and up again between two ticks.
+        this.stopsTheWalkWith(() -> this.context.getInput().pressKey(options -> options.keyLeft));
+        this.night();
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
+    }
+
+    /** One night, up to the next day with the player back at the start. */
+    private void stopsTheWalkWith(final Runnable movementKey) {
         this.modMessages.clear();
         this.night();
         this.waitForTheWalk();
-        // Down and up again between two ticks.
-        this.context.getInput().pressKey(options -> options.keyLeft);
+        movementKey.run();
         this.serverBedUses.clear();
         this.clientBedUses.set(0);
         this.context.waitTicks(WATCH_TICKS * 3);
@@ -970,8 +979,6 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.assertToldOnce(AutoSleeper.STOPPED_MESSAGE);
         this.day();
         this.standAt(CENTRE, 180.0F);
-        this.night();
-        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
     }
 
     private void keepsTheWalkThroughThePauseMenu() {

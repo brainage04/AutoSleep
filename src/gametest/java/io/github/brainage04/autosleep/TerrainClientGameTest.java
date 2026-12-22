@@ -55,6 +55,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     private static final float FACING_DEGREES = 20.0F;
 
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
+    private static final BlockState PACKED_ICE = Blocks.PACKED_ICE.defaultBlockState();
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
     private final List<String> failures = new ArrayList<>();
@@ -153,8 +154,9 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.server.runCommand("attribute @p minecraft:safe_fall_distance base set 2");
             this.givesUp("low-safe-fall", "a drop that hurts this player", -3, this::drop);
             this.server.runCommand("attribute @p minecraft:safe_fall_distance base reset");
-            this.stopsAtABrokenBridge();
+            this.stopsAtABrokenBridge("broken-bridge", STONE, 5);
             this.reaches("ice", "a winding path of ice over a deep drop", 0, this::ice);
+            this.stopsAtABrokenBridge("broken-ice-bridge", PACKED_ICE, 3);
             this.givesUp("gap", "a gap of five blocks", 0, this::gap);
         }
         if (!this.turnedBetweenTicks) {
@@ -259,13 +261,12 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     }
 
     private void ice(final Course course) {
-        final BlockState ice = Blocks.PACKED_ICE.defaultBlockState();
         course.floor(0, -1, 0);
-        course.fill(0, -1, 1, 0, -1, 4, ice);
-        course.fill(0, -1, 4, 3, -1, 4, ice);
-        course.fill(3, -1, 4, 3, -1, 7, ice);
-        course.fill(0, -1, 7, 3, -1, 7, ice);
-        course.fill(0, -1, 7, 0, -1, 9, ice);
+        course.fill(0, -1, 1, 0, -1, 4, PACKED_ICE);
+        course.fill(0, -1, 4, 3, -1, 4, PACKED_ICE);
+        course.fill(3, -1, 4, 3, -1, 7, PACKED_ICE);
+        course.fill(0, -1, 7, 3, -1, 7, PACKED_ICE);
+        course.fill(0, -1, 7, 0, -1, 9, PACKED_ICE);
         course.floor(0, 10, BED_Z + 1);
     }
 
@@ -320,9 +321,8 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         this.reportPass(id, failuresBefore);
     }
 
-    private void stopsAtABrokenBridge() {
-        final String id = "broken-bridge";
-        this.prepare(0, course -> course.floor(0, -1, BED_Z + 1));
+    private void stopsAtABrokenBridge(final String id, final BlockState floor, final int holeZ) {
+        this.prepare(0, course -> course.fill(-1, -1, -1, 1, -1, BED_Z + 1, floor));
         step(
                 "terrain-" + id,
                 "Midnight; during the walk the floor ahead of the player goes",
@@ -333,7 +333,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                 client -> client.player.getZ() > START.getZ() + 2.0D, SLEEP_TIMEOUT_TICKS);
         this.server.runOnServer(
                 minecraftServer ->
-                        new Course(minecraftServer.overworld()).fill(-1, -1, 5, 1, -1, 9, AIR));
+                        new Course(minecraftServer.overworld()).fill(-1, -1, holeZ, 1, -1, 9, AIR));
         this.context.waitTicks(GIVE_UP_WATCH_TICKS);
         final double y = this.context.computeOnClient(client -> client.player.getY());
         if (y < START.getY()) {

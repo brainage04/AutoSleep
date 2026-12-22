@@ -62,6 +62,7 @@ final class BedWalker extends ClientInput {
     private final ViewTurn view = new ViewTurn();
     private Vec3 heading = Vec3.ZERO;
     private boolean jump;
+    private boolean lost;
 
     boolean findPath(final LocalPlayer player, final BlockPos bed) {
         final BlockPos from = player.blockPosition();
@@ -99,7 +100,7 @@ final class BedWalker extends ClientInput {
 
     private boolean followPath(final Minecraft minecraft, final LocalPlayer player) {
         if (this.path == null) {
-            return true;
+            return !this.lost || this.brake(player);
         }
         while (!this.path.isDone() && reached(player, this.path)) {
             this.path.advance();
@@ -113,7 +114,8 @@ final class BedWalker extends ClientInput {
         final double distance = way.horizontalDistance();
         if (distance > OFF_PATH || !holds(player, node)) {
             this.path = null;
-            return false;
+            this.lost = true;
+            return this.brake(player);
         }
         final Vec3 push = way.subtract(slide(player)).horizontal();
         final boolean walk = push.length() > NODE_CENTRED;
@@ -140,6 +142,21 @@ final class BedWalker extends ClientInput {
         }
         this.lookAhead(player, this.path);
         return true;
+    }
+
+    /** Off the path the ground ahead may be gone: stops first. False: the player stands. */
+    private boolean brake(final LocalPlayer player) {
+        final Vec3 slide = slide(player).horizontal();
+        this.lost = slide.length() > NODE_CENTRED;
+        if (this.lost) {
+            this.heading = slide.normalize().reverse();
+        }
+        return this.lost;
+    }
+
+    /** True from the loss of the path until the player stands: the walk must not end there. */
+    boolean brakes() {
+        return this.lost;
     }
 
     /** Looks at the node after the next one, so that the view starts to turn before a corner. */
@@ -193,6 +210,7 @@ final class BedWalker extends ClientInput {
 
     void stop(@Nullable final LocalPlayer player) {
         this.path = null;
+        this.lost = false;
         this.release(player);
     }
 
@@ -208,7 +226,10 @@ final class BedWalker extends ClientInput {
     /** How far the player still slides on ice without a key: the walk brakes for it. */
     private static Vec3 slide(final LocalPlayer player) {
         final float friction =
-                player.level().getBlockState(player.getOnPos()).getBlock().getFriction();
+                player.level()
+                        .getBlockState(player.getBlockPosBelowThatAffectsMyMovement())
+                        .getBlock()
+                        .getFriction();
         if (!player.onGround() || friction <= Blocks.STONE.getFriction()) {
             return Vec3.ZERO;
         }

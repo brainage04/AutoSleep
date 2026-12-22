@@ -80,7 +80,7 @@ Each of those steps starts its night from a day, because a player woken at night
 |34|`bed-in-a-pit`|the nearest bed at the bottom of a 6-block shaft, a water bucket in hand, an open bed farther away|no water ever in the shaft, full health, tells the player once that it found no way to the first bed, sleeps in the open bed|
 |35|`walk-never-arrives`|the nearest bed in a room whose door the server keeps shut, an open bed farther away|gives the room bed up after 30 s, tells the player once, sleeps in the open bed|
 |36|`walk-switches-beds`|a bed 12 blocks away, and a nearer bed beside the path once the walk starts|sleeps in the nearer bed|
-|37|`moving-ends-the-walk`|two beds out of reach, the player presses a movement key during the walk to the nearer one|tells the player once, no walk and no use for the rest of the night, sleeps the next night|
+|37|`moving-ends-the-walk`|two beds out of reach, the player holds a movement key during the walk to the nearer one, and taps it on the second night|tells the player once each night, no walk and no use for the rest of it, sleeps the third night|
 |38|`moving-at-nightfall`|a bed out of reach, the player holds a movement key as night falls|no walk and no message while the key is down, then walks and sleeps|
 |39|`screen-open`|a bed in reach, the inventory open|no turn and no use while it is open, sleeps once it is closed|
 |40|`spectator`|a bed in reach, the player in spectator mode|no turn and no use, sleeps once back in survival|
@@ -91,7 +91,7 @@ Each of those steps starts its night from a day, because a player woken at night
 |45|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
 |46|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
 
-`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 64. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk and must also turn between ticks.
+`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 65. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk and must also turn between ticks.
 
 |Step|Id|Between the player and the bed|Expected|
 |---|---|---|---|
@@ -112,7 +112,8 @@ Each of those steps starts its night from a day, because a player woken at night
 |61|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
 |62|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
 |63|`terrain-ice`|a winding path of packed ice, one block wide, over a deep drop|sleeps|
-|64|`terrain-gap`|a gap of five blocks|stays, tells the player once|
+|64|`terrain-broken-ice-bridge`|a floor of packed ice that goes during the walk|stops before the hole, tells the player once|
+|65|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell
 ./gradlew runClientGameTest
