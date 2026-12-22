@@ -268,7 +268,11 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         try {
             this.context.waitFor(client -> client.player.isSleeping(), SLEEP_TIMEOUT_TICKS);
             System.out.println(
-                    "[SAFEGUARD] terrain-" + id + ": asleep after " + (this.gameTime() - start) + " ticks");
+                    "[SAFEGUARD] terrain-"
+                            + id
+                            + ": asleep after "
+                            + (this.gameTime() - start)
+                            + " ticks");
         } catch (AssertionError e) {
             this.fail(id, "not asleep in the bed at " + bed.toShortString());
         }
