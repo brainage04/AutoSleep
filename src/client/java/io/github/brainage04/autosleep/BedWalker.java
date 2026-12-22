@@ -50,6 +50,9 @@ final class BedWalker extends ClientInput {
     private static final float CAREFUL_SPEED = 0.3F;
     private static final int DOOR_RETRY_TICKS = 10;
 
+    /** On the ground, times the block's friction (1.21.11 LivingEntity.java:2354). */
+    private static final double SPEED_KEPT_PER_TICK = 0.91D;
+
     /** Below this part of full speed a direction is rounding error, not a key. */
     private static final float KEY_PRESSED = 0.01F;
 
@@ -233,8 +236,7 @@ final class BedWalker extends ClientInput {
         if (!player.onGround() || friction <= Blocks.STONE.getFriction()) {
             return Vec3.ZERO;
         }
-        // Each tick keeps this part of the speed (LivingEntity.java:2354).
-        return player.getDeltaMovement().scale(1.0D / (1.0D - friction * 0.91D));
+        return player.getDeltaMovement().scale(1.0D / (1.0D - friction * SPEED_KEPT_PER_TICK));
     }
 
     private static boolean holds(final LocalPlayer player, final Node node) {
