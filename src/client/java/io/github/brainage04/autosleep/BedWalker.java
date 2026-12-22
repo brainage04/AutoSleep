@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
 final class BedWalker extends ClientInput {
     private static final int MAX_PATH_LENGTH = 96;
     private static final int REGION_RADIUS = 48;
-    private static final int MAX_VISITED_NODES = 10_000;
+    private static final int MAX_VISITED_NODES = 4_000;
 
     private static final double NODE_REACHED = 0.25D;
     private static final double NODE_CENTRED = 0.2D;
