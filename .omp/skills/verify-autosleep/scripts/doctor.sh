@@ -66,7 +66,7 @@ if [ "$missing" -ne 0 ]; then
 fi
 
 mod_json="$checkout/src/gametest/resources/fabric.mod.json"
-for entrypoint in AutoSleepClientGameTest BedRuleClientGameTest SafeguardsClientGameTest; do
+for entrypoint in AutoSleepClientGameTest BedRuleClientGameTest SafeguardsClientGameTest TerrainClientGameTest; do
 	if ! grep -qF "$entrypoint" "$mod_json"; then
 		echo "doctor: entrypoint $entrypoint missing from $mod_json" >&2
 		exit 1
@@ -74,7 +74,7 @@ for entrypoint in AutoSleepClientGameTest BedRuleClientGameTest SafeguardsClient
 done
 
 echo "doctor: checkout OK ($checkout)"
-echo "doctor: entrypoints present: AutoSleepClientGameTest, BedRuleClientGameTest, SafeguardsClientGameTest"
+echo "doctor: entrypoints present: AutoSleepClientGameTest, BedRuleClientGameTest, SafeguardsClientGameTest, TerrainClientGameTest"
 
 nomad_heavy="${HOME}/.omp/agent/tools/bin/nomad-heavy"
 heavy_hosts="${HOME}/.omp/agent/tools/bin/heavy-hosts"

@@ -16,17 +16,18 @@ On a server the mod assumes that no datapack changes the bed rule of a vanilla d
 
 If you may sleep in the bed and it is in reach (vanilla's 3 blocks horizontally and 2 vertically, and your block interaction range), the mod puts your view on the bed in one frame and right-clicks it on the next tick, so the server has your new view before the click.
 The mod asks the game for the crosshair target itself, so it uses the bed only when the crosshair is on the bed itself and the bed is within your block interaction range, exactly as when you right-click it yourself.
-Otherwise Baritone walks you next to the bed first.
+Otherwise the mod walks you next to the bed first.
 On a server the walk starts on the first tick the game lets you sleep. In singleplayer it starts a second later, because the mod first asks the integrated server about that bed.
 
-## Walking with Baritone
+## Walking to the bed
 
-Baritone is bundled in the mod's jar. For its own walks the mod sets Baritone's `allowBreak`, `allowPlace` and `allowWaterBucketFall` to false, so a walk never breaks or places a block and never pours water to break a long fall. A walk does open doors and fence gates on the way, as Baritone always does.
-Your own values of those settings come back when the walk ends. The mod never starts a walk while a Baritone task of yours (a `#goto`, `#goal` or `#mine`) is running, and never cancels one.
-The mod turns off Baritone's `chatControl`, so a chat message that starts with a Baritone command, such as "help me" or "stop", goes to the server as chat. Messages that start with `#` still go to Baritone.
+The mod finds the way with Minecraft's own mob path finder and presses the movement keys and jump for you. It looks again every second, so a changed world changes the way. The view turns with the way at up to 10 degrees a tick, and the walk follows the way even while the view still turns.
+A walk opens doors and fence gates, climbs ladders, swims and steps up one block. It never breaks or places a block, and never takes a drop that would hurt you, more than 3 blocks at most.
+It never walks through lava, fire, magma blocks, cactus or powder snow, and it slows down beside lava and brakes early on ice. It does not cross trapdoors, climb vines or scaffolding, or jump over gaps.
 
-A Baritone command of yours runs as if the mod were not there, with your own settings, so `#mine` or `#goto` start at once as you set them up. If the mod is putting you to bed at the time (walking you, or waiting out monsters at a bed), the command takes over: the mod stops for the rest of the night and says so in chat, so `#stop` stops it for good. The next night it works again.
-Every command also sees your own `chatControl`, so `#set` saves only your own values to `baritone/settings.txt`, never the mod's.
+A walk starts only while you press no movement key (forward, back, left, right, jump or sneak) and ride nothing. A movement key pressed during a walk hands control back to you: the mod stops for the rest of the night and says so in chat. The next night it works again.
+Moving while the mod waits out monsters at a bed does not stop it, because you may be fighting them: walk out of reach of the bed for that.
+While a screen is open the walk stands still, and goes on when you close it.
 
 ## Staying up
 
@@ -40,7 +41,7 @@ The mod waits, without turning your view, while you sneak with anything in eithe
 It does nothing while a screen is open (the pause menu, your inventory, the death screen), while a singleplayer game is paused (also under the loading overlay of a resource reload) or while you are in spectator mode.
 
 If the crosshair cannot reach the bed (a floor, a wall or a cat in the way) or the server refuses it (someone else in it, a plugin), the mod tries that bed 3 times, tells you once in chat and leaves it alone until the next night.
-A bed that Baritone finds no way to, or does not reach within 30 seconds of walking (behind a door the server will not open, for example), is left alone at once, with a message too. Time with a screen open (the pause menu, for example) or with a singleplayer game paused does not count. Either way the mod then tries the next nearest bed.
+A bed that the mod finds no way to, or does not reach within 30 seconds of walking (behind a door the server will not open, for example), is left alone at once, with a message too. Time with a screen open (the pause menu, for example) or with a singleplayer game paused does not count. Either way the mod then tries the next nearest bed.
 
 Using a bed sets your respawn point there, as your own right click does, even when the server then refuses sleep. The mod picks the nearest bed within 24 blocks, which may be a bed in a village or in someone else's base, so your respawn point can move to it.
 When the server refuses a bed because monsters are nearby, that bed now has your respawn point, so the mod uses no other bed in that world that night, in any dimension, also after a trip to another dimension or a reconnect. It tries that bed again every 5 seconds while you are in reach, never walks you back to it, and after 30 seconds it tells you once and stops trying it. The 30 seconds run on while a screen is open, since the world goes on behind it, but not while a singleplayer game is paused. The next day the mod uses beds as usual again.

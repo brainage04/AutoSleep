@@ -21,28 +21,6 @@ repositories {
 	maven { url = "https://maven.fabricmc.net/" }
 
 	maven { url = "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1" }
-
-	exclusiveContent {
-		forRepository {
-			ivy {
-				name = "Baritone releases"
-				url = "https://github.com/cabaletta/baritone/releases/download/"
-				patternLayout { artifact "v[revision]/[module]-[revision].[ext]" }
-				metadataSources { artifact() }
-			}
-		}
-		filter { includeGroup "cabaletta" }
-	}
-
-	exclusiveContent {
-		forRepository {
-			maven {
-				name = "babbaj"
-				url = "https://babbaj.github.io/maven/"
-			}
-		}
-		filter { includeGroup "dev.babbaj" }
-	}
 }
 
 dependencies {
@@ -53,10 +31,6 @@ dependencies {
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 
 	modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:1.2.2")
-
-	modImplementation "cabaletta:baritone-api-fabric:${project.baritone_version}"
-	include "cabaletta:baritone-api-fabric:${project.baritone_version}"
-	modRuntimeOnly "dev.babbaj:nether-pathfinder:${project.nether_pathfinder_version}"
 }
 
 processResources {
@@ -211,7 +185,7 @@ java {
 jar {
 	inputs.property "archivesName", project.base.archivesName
 
-	from(files("LICENSE", "NOTICE", "COPYING", "COPYING.LESSER")) {
+	from(files("LICENSE")) {
 		rename { "${it}_${inputs.properties.archivesName}"}
 	}
 }

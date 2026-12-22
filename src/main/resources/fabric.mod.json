@@ -24,7 +24,6 @@
 		"fabricloader": ">=0.19.5",
 		"minecraft": "~${minecraft_version}",
 		"java": ">=21",
-		"fabric-api": "*",
-		"baritone": "*"
+		"fabric-api": "*"
 	}
 }

@@ -13,9 +13,9 @@ This directory is the maintained map for verifying the user-facing behavior of A
 ## Driving conventions
 
 - Drive every feature through `.omp/skills/verify-autosleep/scripts/run-verify.sh --step <step-id> --out build/verify-proof/latest` inside `nomad-heavy`. `--out` must resolve to a subdirectory inside `build/verify-proof/` (the root `build/verify-proof`, checkout paths, and symlinks are refused).
-- Treat step IDs, class names, and method names as literal. All 51 steps run in one batch `runClientGameTest` execution, so pass comma-separated step IDs to collect proof for several features in one run.
+- Treat step IDs, class names, and method names as literal. All 63 steps run in one batch `runClientGameTest` execution, so pass comma-separated step IDs to collect proof for several features in one run.
 - Confirm `AutoSleep client initialised.` and positive step completion lines in `build/run/clientGameTest/logs/latest.log` via `doctor.sh --log ... --step ...` before accepting any step result.
-- Never claim a feature without a GameTest (such as daytime thunderstorm sleep or the standalone Baritone jar warning) was verified by `runClientGameTest`. Report the gap or cite the separate unit test explicitly.
+- Never claim a feature without a GameTest (such as daytime thunderstorm sleep) was verified by `runClientGameTest`. Report the gap or cite the separate unit test explicitly.
 
 ## Proof and skip reporting
 
@@ -36,7 +36,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 ## Features
 
 - [Sleep in a bed in reach](skill://verify-autosleep/features/sleep-in-reach.md) covers turning to and right-clicking a bed within vanilla reach at nightfall, crosshair and reach checks, and pausing for sneaking, screens, overlays, or spectator mode.
-- [Walk to the nearest bed with Baritone](skill://verify-autosleep/features/walk-to-bed.md) covers walking out-of-reach to the nearest bed, protecting player chat and Baritone settings, yielding to player commands or goals, and handling unreachable paths or pauses.
+- [Walk to the nearest bed](skill://verify-autosleep/features/walk-to-bed.md) covers walking out-of-reach to the nearest bed, crossing terrain unhurt, yielding to the player's movement keys, and handling unreachable paths or pauses.
 - [Stay up after leaving bed](skill://verify-autosleep/features/stay-up.md) covers staying awake for the rest of the night after waking or leaving bed, scoping stay-up to the current world and dimension, surviving Nether trips and reconnects, and resetting the next day.
 - [Respect dimension and biome bed rules](skill://verify-autosleep/features/bed-rule.md) covers singleplayer integrated-server bed-rule checks (including custom datapack dimensions and biomes) and remote-server vanilla-dimension safety.
 - [Handle unusable beds and nearby monsters](skill://verify-autosleep/features/unusable-and-monsters.md) covers retrying blocked or server-refused beds three times before moving on, sticking to a monster-blocked bed for 30 seconds to protect the respawn point, and recovering if that bed breaks.

@@ -1,17 +1,18 @@
 ---
 name: verify-autosleep
-description: "Verify the AutoSleep Minecraft 1.21.11 Fabric client mod by running its headless client GameTest suite through nomad-heavy, checking startup and step markers, and saving screenshots and logs as proof. Use when a change to AutoSleep needs live-client proof, when checking bed rules, Baritone walking, stay-up state, or monster and safeguard handling."
+description: "Verify the AutoSleep Minecraft 1.21.11 Fabric client mod by running its headless client GameTest suite through nomad-heavy, checking startup and step markers, and saving screenshots and logs as proof. Use when a change to AutoSleep needs live-client proof, when checking bed rules, walking, stay-up state, or monster and safeguard handling."
 ---
 
 # Verify AutoSleep
 
-AutoSleep is a client-side Fabric mod for Minecraft 1.21.11 (`io.github.brainage04.autosleep.AutoSleepClient`) that puts the player to sleep in the nearest bed at night, turning the camera and walking with bundled Baritone (`baritone-api-fabric` 1.17.0). Its primary user surface is the Minecraft 1.21.11 client in singleplayer and multiplayer. Servers install nothing.
+AutoSleep is a client-side Fabric mod for Minecraft 1.21.11 (`io.github.brainage04.autosleep.AutoSleepClient`) that puts the player to sleep in the nearest bed at night, turning the camera and walking there with its own walker. Its primary user surface is the Minecraft 1.21.11 client in singleplayer and multiplayer. Servers install nothing.
 
-Verification uses the repo's client GameTest suite (`./gradlew --no-daemon runClientGameTest` and `scripts/record-client-gametest.sh`). Fabric's client GameTest runner (`FabricClientGameTestRunner`) executes all three `fabric-client-gametest` entrypoints declared in `src/gametest/resources/fabric.mod.json` sequentially in one batch run and exits when finished:
+Verification uses the repo's client GameTest suite (`./gradlew --no-daemon runClientGameTest` and `scripts/record-client-gametest.sh`). Fabric's client GameTest runner (`FabricClientGameTestRunner`) executes all four `fabric-client-gametest` entrypoints declared in `src/gametest/resources/fabric.mod.json` sequentially in one batch run and exits when finished:
 
 - `io.github.brainage04.autosleep.AutoSleepClientGameTest` (steps 1 to 4, dedicated server)
 - `io.github.brainage04.autosleep.BedRuleClientGameTest` (steps 5 to 18, singleplayer then dedicated server)
-- `io.github.brainage04.autosleep.SafeguardsClientGameTest` (steps 19 to 51, dedicated server then singleplayer)
+- `io.github.brainage04.autosleep.SafeguardsClientGameTest` (steps 19 to 46, dedicated server then singleplayer)
+- `io.github.brainage04.autosleep.TerrainClientGameTest` (steps 47 to 67, singleplayer)
 
 Read the feature map index at `skill://verify-autosleep/features/README.md` before driving a feature.
 
@@ -51,19 +52,17 @@ The mod is usable inside the launched client when `build/run/clientGameTest/logs
 AutoSleep client initialised.
 ```
 
-If the log instead contains `AutoSleep is off: it needs Baritone's API`, Baritone's API failed to load and the run is invalid.
-
 ## Doctor
 
 Because `runClientGameTest` is a batch run rather than a standing daemon, doctor runs in two phases through `.omp/skills/verify-autosleep/scripts/doctor.sh`:
 
-1. Pre-flight before submitting to Nomad: confirms the checkout has `gradlew`, `build.gradle`, `scripts/record-client-gametest.sh`, and all three `fabric-client-gametest` entrypoints in `src/gametest/resources/fabric.mod.json`, and checks `nomad-heavy --status` and `heavy-hosts` for an eligible node and any already-running `autosleep-verify` jobs.
+1. Pre-flight before submitting to Nomad: confirms the checkout has `gradlew`, `build.gradle`, `scripts/record-client-gametest.sh`, and all four `fabric-client-gametest` entrypoints in `src/gametest/resources/fabric.mod.json`, and checks `nomad-heavy --status` and `heavy-hosts` for an eligible node and any already-running `autosleep-verify` jobs.
 
 ```bash
 .omp/skills/verify-autosleep/scripts/doctor.sh "$PWD"
 ```
 
-2. Post-flight on fetched logs after the job finishes (or after any surprise): confirms `latest.log` exists, `AutoSleep client initialised.` appeared, `AutoSleep is off:` did not appear, `[CLIENT_GAMETEST_RECORDER]` markers were emitted, and each checked step emitted its positive completion line (`[SAFEGUARD] <id>: passed` for safeguard steps, or the terminal showcase and `[BED_RULE]` outcome lines for showcase and bed-rule steps) without failure markers or assertion errors. Running `doctor.sh --log <latest.log>` without `--step` checks all 51 known steps.
+2. Post-flight on fetched logs after the job finishes (or after any surprise): confirms `latest.log` exists, `AutoSleep client initialised.` appeared, `[CLIENT_GAMETEST_RECORDER]` markers were emitted, and each checked step emitted its positive completion line (`[SAFEGUARD] <id>: passed` for safeguard steps, or the terminal showcase and `[BED_RULE]` outcome lines for showcase and bed-rule steps) without failure markers or assertion errors. Running `doctor.sh --log <latest.log>` without `--step` checks all 67 known steps.
 
 ```bash
 .omp/skills/verify-autosleep/scripts/doctor.sh \
@@ -83,7 +82,7 @@ Select the feature file from `skill://verify-autosleep/features/README.md`:
 
 Each feature maps to exact GameTest classes, methods, and step IDs emitted by `ClientGameTestRecordingHud.step(id, title, expected)`. Because `FabricClientGameTestRunner` only filters by mod ID (`fabric-client-gametest` entrypoint provider), driving any single feature executes the full `runClientGameTest` suite and extracts the matching step's logs and frames. Pass comma-separated step IDs to `--step` (for example `--step in-reach,out-of-reach`) to collect proof for multiple features from one run.
 
-For the unit-test-only Baritone-missing guard (`BaritoneMissingTest`), run `./gradlew --no-daemon test --tests io.github.brainage04.autosleep.BaritoneMissingTest` through `nomad-heavy --mem 6G --quick`. Note that `scripts/record-client-gametest.sh` runs `./gradlew --no-daemon build` first, which already executes the full JUnit suite (`AutoSleepMetadataTest`, `BedLookTest`, `BaritoneMissingTest`).
+Note that `scripts/record-client-gametest.sh` runs `./gradlew --no-daemon build` first, which already executes the full JUnit suite (`AutoSleepMetadataTest`, `BedLookTest`).
 
 ## Evidence
 

@@ -18,7 +18,7 @@ Its bespoke `release.yml` runs the strict build and the client GameTests with a 
 ./gradlew test
 ```
 
-runs the Fabric-aware metadata tests, the `BedLook` turn tests and `BaritoneMissingTest`, which starts the mod with Baritone's API hidden, as Baritone's standalone jar hides it, and checks that it turns itself off instead of crashing.
+runs the Fabric-aware metadata tests and the tests of `BedLook`, the look at a bed, and `ViewTurn`, the turn during a walk.
 
 The client GameTests in `src/gametest` run these steps in order. Each step's number and id show in the recording panel in the top-right corner (a 1.21.11 port of MinecraftModConventions' recording HUD), and the log has a `[CLIENT_GAMETEST_RECORDER]` line for it. The top-left panel shows the day time out of 24000, the Overworld's night by the clock, the dimension, and whether the client sees it as night.
 
@@ -58,43 +58,64 @@ A use that fails any of those, or any use while the player is out of reach of th
 
 Each of those steps starts its night from a day, because a player woken at night stays up until the next night.
 
-`SafeguardsClientGameTest` checks what the player keeps control of and what the mod does with a bed it cannot use: steps 19 to 46 on a dedicated server, steps 47 to 51 in singleplayer. Each step builds its own stage by day and then sets midnight with time stopped.
+`SafeguardsClientGameTest` checks what the player keeps control of and what the mod does with a bed it cannot use: steps 19 to 41 on a dedicated server, steps 42 to 46 in singleplayer. Each step builds its own stage by day and then sets midnight with time stopped.
 
 |Step|Id|Situation|Expected|
 |---|---|---|---|
-|19|`chat-reaches-the-server`|the player chats "help me", which starts with a Baritone command|the server receives the message|
-|20|`stays-up-after-leaving-the-bed`|a bed in reach, the player sleeps and then leaves the bed|no bed use for 10 s, nor after a trip to the Nether and back (the Overworld's time held back 5 ticks on the way back, as a network can) or a reconnect that night, then sleeps again the next night|
-|21|`stays-up-in-its-own-dimension`|the player leaves the bed, then goes to a second dimension of the Overworld's type with a bed in reach|sleeps there|
-|22|`stay-up-ends-the-next-day`|the player leaves the bed, the next day and the next night pass while they are in the Nether|back in the Overworld, sleeps in the bed|
-|23|`stays-up-in-its-own-world`|the player leaves the bed, then joins the server under another address|sleeps there|
-|24|`sneaking-with-blocks`|a bed in reach, the player sneaking with planks in hand|no turn, no use and nothing placed on the bed, then sleeps once the player stops sneaking|
-|25|`sneak-before-the-click`|a bed in reach, planks in hand, the player starts sneaking on the tick the view turns to the bed|no use and nothing placed on the bed, then sleeps once the player stops sneaking|
-|26|`bed-under-the-floor`|the nearest bed under the floor the player stands on, an open bed 8 blocks away|tells the player once that it leaves the first bed alone, then sleeps in the open bed|
-|27|`crosshair-short-of-the-bed`|a bed in reach whose centre is beyond the 4.5-block interaction range, so the game's pick ends above it|never uses it, tells the player once, then leaves the view alone|
-|28|`server-refuses-the-bed`|a bed in reach that the server refuses, another bed 8 blocks away|3 uses of the first bed, tells the player once, then sleeps in the other bed|
-|29|`monsters-nearby`|a bed in reach with a monster beside it, another bed 11 blocks away|tries the first bed every 5 s, never the other, no message, sleeps in the first bed once the monster is gone|
-|30|`monster-stays`|the same, the monster never leaves, the inventory open after the first refusal|after 30 s tells the player once and stops trying, never the other bed|
-|31|`monster-walk-away`|the same, the player moves 11 blocks away after the first refusal|no walk back and no use|
-|32|`monster-stop`|the same, the player types `#stop`, then `#help`, after the first refusal|no use, tells the player once|
-|33|`monster-reconnect`|the same, the player moves 5 blocks from the other bed after the first refusal, reconnects (the first bed's chunk held back 3 s, as a server can send it late), then goes to the Nether and back|no use of the other bed that night, sleeps in it the next night|
-|34|`monster-other-dimension`|the same, the player goes to a second dimension of the Overworld's type with a bed in reach after the first refusal|no use there|
-|35|`monster-bed-broken`|the same, the first bed is broken after the first refusal|sleeps in the other bed|
-|36|`bed-in-a-pit`|the nearest bed at the bottom of a 6-block shaft, a water bucket in hand, an open bed farther away|no water ever in the shaft, full health, tells the player once that it found no way to the first bed, sleeps in the open bed|
-|37|`walk-never-arrives`|the nearest bed in a room whose door the server keeps shut, an open bed farther away|gives the room bed up after 30 s, tells the player once, sleeps in the open bed|
-|38|`walk-switches-beds`|a bed 12 blocks away, and a nearer bed beside the path once the walk starts|sleeps in the nearer bed, and the player's own `allowBreak`, `allowPlace` and `allowWaterBucketFall` are back afterwards|
-|39|`own-baritone-goal`|the player's own Baritone goal set by day, then nightfall|keeps the player's goal at night and at daybreak, turns off `allowBreak`, `allowPlace` and `allowWaterBucketFall` only during its own walk, and gives them back after sleeping|
-|40|`goal-from-another-mod`|another mod sends Baritone elsewhere through its API during the mod's walk|leaves that walk alone: the player arrives there|
-|41|`stop-ends-the-walk`|two beds out of reach, the player types `#stop` during the walk to the nearer one|the player's settings are back, tells the player once, no walk and no use for the rest of the night, sleeps the next night|
-|42|`mine-during-the-walk`|the player types `#mine stone` during the mod's walk|Baritone mines, with the player's own settings|
-|43|`settings-file`|the player saves a Baritone setting by day, then a walk, a `#set` during a walk, a reconnect and a trip to the Nether during walks, then `#modified`, `#reset all` and `#set` by day|`baritone/settings.txt` read from disk: the same bytes after the walk and after each later `#set` of the same value, only the typed setting changed after the `#set` during the walk, only `chatDebug true` after `#reset all` and `#set`, and never the mod's values|
-|44|`own-chat-control`|the player turns `chatControl` off with `#set`, then sets another setting|the file keeps the player's `chatControl false`|
-|45|`screen-open`|a bed in reach, the inventory open|no turn and no use while it is open, sleeps once it is closed|
-|46|`spectator`|a bed in reach, the player in spectator mode|no turn and no use, sleeps once back in survival|
-|47|`walk-paused`|singleplayer, a bed out of reach, the pause menu open for 31 s during the walk|no message, sleeps in that bed once the menu is closed|
-|48|`walk-paused-overlay`|the same, the game paused for 31 s under an overlay with no screen, as during a resource reload|no message, sleeps in that bed once the overlay is gone|
-|49|`turn-paused-overlay`|singleplayer, midnight, a bed out of the search range, and while an overlay pauses the game the player is moved into reach of it|no turn and no use while paused, sleeps once the overlay is gone|
-|50|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
-|51|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
+|19|`stays-up-after-leaving-the-bed`|a bed in reach, the player sleeps and then leaves the bed|no bed use for 10 s, nor after a trip to the Nether and back (the Overworld's time held back 5 ticks on the way back, as a network can) or a reconnect that night, then sleeps again the next night|
+|20|`stays-up-in-its-own-dimension`|the player leaves the bed, then goes to a second dimension of the Overworld's type with a bed in reach|sleeps there|
+|21|`stay-up-ends-the-next-day`|the player leaves the bed, the next day and the next night pass while they are in the Nether|back in the Overworld, sleeps in the bed|
+|22|`stays-up-in-its-own-world`|the player leaves the bed, then joins the server under another address|sleeps there|
+|23|`sneaking-with-blocks`|a bed in reach, the player sneaking with planks in hand|no turn, no use and nothing placed on the bed, then sleeps once the player stops sneaking|
+|24|`sneak-before-the-click`|a bed in reach, planks in hand, the player starts sneaking on the tick the view turns to the bed|no use and nothing placed on the bed, then sleeps once the player stops sneaking|
+|25|`bed-under-the-floor`|the nearest bed under the floor the player stands on, an open bed 8 blocks away|tells the player once that it leaves the first bed alone, then sleeps in the open bed|
+|26|`crosshair-short-of-the-bed`|a bed in reach whose centre is beyond the 4.5-block interaction range, so the game's pick ends above it|never uses it, tells the player once, then leaves the view alone|
+|27|`server-refuses-the-bed`|a bed in reach that the server refuses, another bed 8 blocks away|3 uses of the first bed, tells the player once, then sleeps in the other bed|
+|28|`monsters-nearby`|a bed in reach with a monster beside it, another bed 11 blocks away|tries the first bed every 5 s, never the other, no message, sleeps in the first bed once the monster is gone|
+|29|`monster-stays`|the same, the monster never leaves, the inventory open after the first refusal|after 30 s tells the player once and stops trying, never the other bed|
+|30|`monster-walk-away`|the same, the player moves 11 blocks away after the first refusal|no walk back and no use|
+|31|`monster-reconnect`|the same, the player moves 5 blocks from the other bed after the first refusal, reconnects (the first bed's chunk held back 3 s, as a server can send it late), then goes to the Nether and back|no use of the other bed that night, sleeps in it the next night|
+|32|`monster-other-dimension`|the same, the player goes to a second dimension of the Overworld's type with a bed in reach after the first refusal|no use there|
+|33|`monster-bed-broken`|the same, the first bed is broken after the first refusal|sleeps in the other bed|
+|34|`bed-in-a-pit`|the nearest bed at the bottom of a 6-block shaft, a water bucket in hand, an open bed farther away|no water ever in the shaft, full health, tells the player once that it found no way to the first bed, sleeps in the open bed|
+|35|`walk-never-arrives`|the nearest bed in a room whose door the server keeps shut, an open bed farther away|gives the room bed up after 30 s, tells the player once, sleeps in the open bed|
+|36|`walk-switches-beds`|a bed 12 blocks away, and a nearer bed beside the path once the walk starts|sleeps in the nearer bed|
+|37|`moving-ends-the-walk`|two beds out of reach, the player holds a movement key during the walk to the nearer one, and taps it on the second night|tells the player once each night, no walk and no use for the rest of it, sleeps the third night|
+|38|`moving-at-nightfall`|a bed out of reach, the player holds a movement key as night falls|no walk and no message while the key is down, then walks and sleeps|
+|39|`screen-open`|a bed in reach, the inventory open|no turn and no use while it is open, sleeps once it is closed|
+|40|`spectator`|a bed in reach, the player in spectator mode|no turn and no use, sleeps once back in survival|
+|41|`spectator-during-the-walk`|the player changes to spectator mode during the walk|flies freely, sleeps once back in survival|
+|42|`walk-paused`|singleplayer, a bed out of reach, the pause menu open for 31 s during the walk|no message, sleeps in that bed once the menu is closed|
+|43|`walk-paused-overlay`|the same, the game paused for 31 s under an overlay with no screen, as during a resource reload|no message, sleeps in that bed once the overlay is gone|
+|44|`turn-paused-overlay`|singleplayer, midnight, a bed out of the search range, and while an overlay pauses the game the player is moved into reach of it|no turn and no use while paused, sleeps once the overlay is gone|
+|45|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
+|46|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
+
+`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 67. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk and must also turn between ticks.
+
+|Step|Id|Between the player and the bed|Expected|
+|---|---|---|---|
+|47|`terrain-stairs`|a flight of stairs up|sleeps|
+|48|`terrain-ladder-up`|a ladder four blocks up|sleeps|
+|49|`terrain-ladder-down`|a ladder five blocks down|sleeps|
+|50|`terrain-door`|a closed door|sleeps|
+|51|`terrain-open-door-across`|an open door whose panel is across the way|sleeps|
+|52|`terrain-gate`|a closed fence gate|sleeps|
+|53|`terrain-fence`|a fence with a gap at the side|sleeps|
+|54|`terrain-one-block-step`|a step one block up and down|sleeps|
+|55|`terrain-drop`|a drop of three blocks|sleeps|
+|56|`terrain-water`|a pool two blocks deep|sleeps|
+|57|`terrain-lava`|a winding path one block wide in lava|sleeps|
+|58|`terrain-magma`|magma blocks on two thirds of the way|sleeps|
+|59|`terrain-deep-drop`|a drop of three and a half blocks, which hurts|stays, tells the player once|
+|60|`terrain-gate-over-a-drop`|a closed fence gate over a drop|stays, tells the player once|
+|61|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
+|62|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
+|63|`terrain-ice`|a winding path of packed ice, one block wide, over a deep drop|sleeps|
+|64|`terrain-broken-ice-bridge`|a floor of packed ice that goes during the walk|stops before the hole, tells the player once|
+|65|`terrain-broken-ice-bridge-ahead`|the same with the hole farther ahead, so the next search finds no way|stops sliding before the walk ends, tells the player once|
+|66|`terrain-broken-ice-bridge-fast`|a bridge from stone onto packed ice that goes as the player, with Speed II, comes onto the ice fast enough to slide into the hole|stops before the hole, tells the player once|
+|67|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell
 ./gradlew runClientGameTest
