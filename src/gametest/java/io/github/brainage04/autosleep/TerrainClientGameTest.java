@@ -157,6 +157,9 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.stopsAtABrokenBridge("broken-bridge", STONE, 5);
             this.reaches("ice", "a winding path of ice over a deep drop", 0, this::ice);
             this.stopsAtABrokenBridge("broken-ice-bridge", PACKED_ICE, 3);
+            this.server.runCommand("effect give @p minecraft:speed infinite 1");
+            this.stopsAtABrokenBridge("broken-ice-bridge-fast", PACKED_ICE, 5);
+            this.server.runCommand("effect clear @p minecraft:speed");
             this.givesUp("gap", "a gap of five blocks", 0, this::gap);
         }
         if (!this.turnedBetweenTicks) {

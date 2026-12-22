@@ -148,7 +148,7 @@ final class BedWalker extends ClientInput {
     }
 
     /** Off the path the ground ahead may be gone: stops first. False: the player stands. */
-    private boolean brake(final LocalPlayer player) {
+    boolean brake(final LocalPlayer player) {
         final Vec3 slide = slide(player).horizontal();
         this.lost = slide.length() > NODE_CENTRED;
         if (this.lost) {

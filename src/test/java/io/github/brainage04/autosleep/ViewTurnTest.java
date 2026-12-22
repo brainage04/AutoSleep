@@ -14,6 +14,7 @@ class ViewTurnTest {
     void easesInAndOutAndStopsAtTheTarget() {
         assertAll(
                 () -> turns(0.4F),
+                () -> turns(1.0F),
                 () -> turns(3.0F),
                 () -> turns(45.0F),
                 () -> turns(-90.0F),

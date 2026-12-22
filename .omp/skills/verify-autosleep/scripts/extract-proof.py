@@ -183,6 +183,7 @@ SAFEGUARD_STEPS = (
     "terrain-broken-bridge",
     "terrain-ice",
     "terrain-broken-ice-bridge",
+    "terrain-broken-ice-bridge-fast",
     "terrain-gap",
 )
 

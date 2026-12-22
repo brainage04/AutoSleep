@@ -433,6 +433,9 @@ public final class AutoSleeper {
             return;
         }
         if (!this.walker.findPath(player, target)) {
+            if (this.walk != null && this.walker.brake(player)) {
+                return;
+            }
             this.stopWalking();
             this.fail(player, bed, TRIES_PER_BED, BED_UNREACHABLE_MESSAGE);
             this.cooldownTicks = 0;
