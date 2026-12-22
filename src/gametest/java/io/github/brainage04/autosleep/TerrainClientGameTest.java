@@ -33,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
  * The walk to a bed over terrain: each course is a narrow strip in the air with one obstacle on it,
  * so a wrong step falls, burns or never arrives.
  */
-@SuppressWarnings("UnstableApiUsage")
+@SuppressWarnings("UnstableApiUsage") // Fabric marks the client GameTest API unstable
 public class TerrainClientGameTest implements FabricClientGameTest {
     /** The player's feet at the start; every course runs south from here. */
     private static final BlockPos START = new BlockPos(3000, 100, 0);
