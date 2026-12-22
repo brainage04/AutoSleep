@@ -151,7 +151,7 @@ public final class AutoSleeper {
 
         final boolean playerCanAct = counts(minecraft, EnumClock.PLAYER);
         if (this.walk != null && !playerCanAct) {
-            this.walker.standStill();
+            this.walker.release(player);
         } else if (this.walk != null) {
             final Walk current = this.walk;
             if (movementKeyDown(minecraft.options)) {
@@ -421,8 +421,7 @@ public final class AutoSleeper {
             return;
         }
         final boolean found = this.walker.findPath(player, target);
-        final boolean onThePath = (found || !newWalk) && this.walker.steer(minecraft, player);
-        if (!found && !onThePath) {
+        if (newWalk && !found) {
             this.stopWalking();
             this.fail(player, bed, TRIES_PER_BED, BED_UNREACHABLE_MESSAGE);
             this.cooldownTicks = 0;
@@ -432,6 +431,7 @@ public final class AutoSleeper {
             this.walkTicks = 0;
         }
         this.walk = new Walk(bed, target);
+        this.walker.steer(minecraft, player);
     }
 
     private void stopWalking() {

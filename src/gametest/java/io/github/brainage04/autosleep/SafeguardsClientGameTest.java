@@ -175,6 +175,7 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 this.run("moving-at-nightfall", this::waitsForAPlayerWhoMoves);
                 this.run("screen-open", this::waitsWhileAScreenIsOpen);
                 this.run("spectator", this::doesNothingInSpectatorMode);
+                this.run("spectator-during-the-walk", this::freesASpectator);
             } finally {
                 this.connection.close();
             }
@@ -586,6 +587,36 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.assertViewStill(view, "in spectator mode");
         this.command("gamemode survival @a");
         this.fallAsleepIn(bed, AutoSleeper.RETRY_INTERVAL_TICKS * 3);
+    }
+
+    private void freesASpectator() {
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 10);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
+        step(
+                "spectator-during-the-walk",
+                "Midnight; during the walk the player changes to spectator mode and flies up",
+                "The player flies where they want, then sleeps once back in survival");
+        this.night();
+        this.waitForTheWalk();
+        this.command("gamemode spectator @a");
+        this.context.waitFor(client -> client.player.isSpectator(), 40);
+        this.context.waitTicks(2);
+        final double before = this.context.computeOnClient(client -> client.player.getY());
+        this.context.getInput().holdKeyFor(options -> options.keyJump, 10);
+        final double after = this.context.computeOnClient(client -> client.player.getY());
+        this.standAt(CENTRE, 180.0F);
+        this.command("gamemode survival @a");
+        if (after < before + 1.0D) {
+            throw new AssertionError(
+                    "Expected the spectator to fly up, but they went from "
+                            + before
+                            + " to "
+                            + after);
+        }
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
     }
 
     private void neverClicksWhenSneakingStartsAtTheTurn() {

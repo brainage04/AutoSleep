@@ -89,7 +89,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private interface Build {
+    private interface IBuild {
         void on(Course course);
     }
 
@@ -127,6 +127,11 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.reaches("lava", "a winding path one block wide in lava", 0, this::lava);
             this.reaches("magma", "magma blocks on two thirds of the way", 0, this::magma);
             this.givesUp("deep-drop", "a drop of three and a half blocks", -3, this::deepDrop);
+            this.givesUp("gate-over-a-drop", "a fence gate over a drop", 0, this::gateOverADrop);
+            this.server.runCommand("attribute @p minecraft:safe_fall_distance base set 2");
+            this.givesUp("low-safe-fall", "a drop that hurts this player", -3, this::drop);
+            this.server.runCommand("attribute @p minecraft:safe_fall_distance base reset");
+            this.stopsAtABrokenBridge();
             this.givesUp("gap", "a gap of five blocks", 0, this::gap);
         }
         if (!this.failures.isEmpty()) {
@@ -238,37 +243,76 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         course.fill(-1, -4, 4, 1, -4, 8, Blocks.STONE_SLAB.defaultBlockState());
     }
 
+    private void gateOverADrop(final Course course) {
+        course.floor(0, -1, BED_Z + 1);
+        course.fill(-1, -1, 4, 1, -1, 4, AIR);
+        course.fill(-1, 0, 4, 1, 0, 4, Blocks.OAK_FENCE.defaultBlockState());
+        course.set(0, 0, 4, Blocks.OAK_FENCE_GATE.defaultBlockState());
+    }
+
     private void gap(final Course course) {
         course.floor(0, -1, 3);
         course.floor(0, 9, BED_Z + 1);
     }
 
     private void reaches(
-            final String id, final String obstacle, final int bedY, final Build build) {
+            final String id, final String obstacle, final int bedY, final IBuild build) {
         final BlockPos bed = this.prepare(bedY, build);
         step(
                 "terrain-" + id,
                 "Midnight, the bed behind " + obstacle,
                 "Walks to the bed unhurt and sleeps");
+        final int failuresBefore = this.failures.size();
         this.server.runCommand("time set midnight");
         final long start = this.gameTime();
         try {
             this.context.waitFor(client -> client.player.isSleeping(), SLEEP_TIMEOUT_TICKS);
             System.out.println(
-                    "[TERRAIN] " + id + ": asleep after " + (this.gameTime() - start) + " ticks");
+                    "[SAFEGUARD] terrain-" + id + ": asleep after " + (this.gameTime() - start) + " ticks");
         } catch (AssertionError e) {
             this.fail(id, "not asleep in the bed at " + bed.toShortString());
         }
         this.assertUnhurt(id);
+        this.reportPass(id, failuresBefore);
+    }
+
+    private void stopsAtABrokenBridge() {
+        final String id = "broken-bridge";
+        this.prepare(0, course -> course.floor(0, -1, BED_Z + 1));
+        step(
+                "terrain-" + id,
+                "Midnight; during the walk the floor ahead of the player goes",
+                "Stops before the hole, unhurt");
+        final int failuresBefore = this.failures.size();
+        this.server.runCommand("time set midnight");
+        this.context.waitFor(
+                client -> client.player.getZ() > START.getZ() + 2.0D, SLEEP_TIMEOUT_TICKS);
+        this.server.runOnServer(
+                minecraftServer ->
+                        new Course(minecraftServer.overworld()).fill(-1, -1, 5, 1, -1, 9, AIR));
+        this.context.waitTicks(GIVE_UP_WATCH_TICKS);
+        final double y = this.context.computeOnClient(client -> client.player.getY());
+        if (y < START.getY()) {
+            this.fail(id, "fell");
+        }
+        this.assertUnhurt(id);
+        this.reportPass(id, failuresBefore);
+    }
+
+    private void reportPass(final String id, final int failuresBefore) {
+        if (this.failures.size() == failuresBefore) {
+            System.out.println("[SAFEGUARD] terrain-" + id + ": passed");
+        }
     }
 
     private void givesUp(
-            final String id, final String obstacle, final int bedY, final Build build) {
+            final String id, final String obstacle, final int bedY, final IBuild build) {
         this.prepare(bedY, build);
         step(
                 "terrain-" + id,
                 "Midnight, the bed behind " + obstacle,
                 "Stays where it is unhurt and says once that it found no way");
+        final int failuresBefore = this.failures.size();
         this.server.runCommand("time set midnight");
         this.context.waitTicks(GIVE_UP_WATCH_TICKS);
         final List<String> told =
@@ -277,10 +321,11 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.fail(id, "the mod said " + told);
         }
         this.assertUnhurt(id);
+        this.reportPass(id, failuresBefore);
     }
 
     /** Builds the course by day and puts the player at its start; returns the bed. */
-    private BlockPos prepare(final int bedY, final Build build) {
+    private BlockPos prepare(final int bedY, final IBuild build) {
         this.server.runCommand("time set day");
         this.context.waitFor(
                 client -> !client.level.isDarkOutside() && !client.player.isSleeping(), 100);
@@ -352,6 +397,6 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                         + at.subtract(Vec3.atLowerCornerOf(START))
                         + " from the start";
         this.failures.add(failure);
-        System.out.println("[TERRAIN] FAILED " + failure);
+        System.out.println("[SAFEGUARD] terrain-" + id + ": FAILED: " + failure);
     }
 }

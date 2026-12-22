@@ -13,7 +13,6 @@ RECORDER_RE = re.compile(r"\[CLIENT_GAMETEST_RECORDER\] (\d{13}) (.*)$")
 STEP_RE = re.compile(r"^(\d+)\. ([a-z0-9_-]+) \| (.*)$")
 
 STARTUP_MARKER = "AutoSleep client initialised."
-DISABLED_MARKER = "AutoSleep is off:"
 
 SECONDS_PER_DAY = 86400
 HALF_DAY_SECONDS = 43200
@@ -67,14 +66,10 @@ RECORDER_ACTION_PATTERNS = (
 RAW_ACTION_PATTERNS = (
     ("[CHAT] <Player", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
     ("[Not Secure] <Player", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
-    ("[CHAT] A Baritone command took over from AutoSleep", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
-    ("[CHAT] [Baritone] Mining ", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
-    ("[CHAT] [Baritone] > set ", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
-    ("[CHAT] [Baritone] Goal:", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
+    ("[CHAT] You moved, so AutoSleep", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
     ("[CHAT] AutoSleep could not use the bed", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
     ("[CHAT] AutoSleep found no way to the bed", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
     ("[CHAT] Gave up on the bed", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
-    ("[CHAT] [Baritone] Finished finding a path", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
     ("Saving and pausing game...", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
     ("Killed Zombie", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
     ("Set Player0's game mode to Survival Mode", SAME_SECOND_ACTION_OFFSET_SECONDS, LOG_ACTION_OFFSET_SECONDS),
@@ -142,7 +137,6 @@ BED_RULE_NO_REUSE_STEPS = (
 )
 
 SAFEGUARD_STEPS = (
-    "chat-reaches-the-server",
     "stays-up-after-leaving-the-bed",
     "stays-up-in-its-own-dimension",
     "stay-up-ends-the-next-day",
@@ -155,26 +149,39 @@ SAFEGUARD_STEPS = (
     "monsters-nearby",
     "monster-stays",
     "monster-walk-away",
-    "monster-stop",
     "monster-reconnect",
     "monster-other-dimension",
     "monster-bed-broken",
     "bed-in-a-pit",
     "walk-never-arrives",
     "walk-switches-beds",
-    "own-baritone-goal",
-    "goal-from-another-mod",
-    "stop-ends-the-walk",
-    "mine-during-the-walk",
-    "settings-file",
-    "own-chat-control",
+    "moving-ends-the-walk",
+    "moving-at-nightfall",
     "screen-open",
     "spectator",
+    "spectator-during-the-walk",
     "walk-paused",
     "walk-paused-overlay",
     "turn-paused-overlay",
     "monster-wait-paused",
     "stay-up-paused",
+    "terrain-stairs",
+    "terrain-ladder-up",
+    "terrain-ladder-down",
+    "terrain-door",
+    "terrain-open-door-across",
+    "terrain-gate",
+    "terrain-fence",
+    "terrain-one-block-step",
+    "terrain-drop",
+    "terrain-water",
+    "terrain-lava",
+    "terrain-magma",
+    "terrain-deep-drop",
+    "terrain-gate-over-a-drop",
+    "terrain-low-safe-fall",
+    "terrain-broken-bridge",
+    "terrain-gap",
 )
 
 ALL_KNOWN_STEPS: tuple[str, ...] = (
@@ -191,6 +198,7 @@ SUITE_ERROR_MARKERS = (
     "AutoSleep used a bed as no player could:",
     "bed-rule case(s) failed:",
     "safeguard step(s) failed:",
+    "terrain step(s) failed:",
 )
 
 
@@ -236,18 +244,17 @@ def line_epoch_seconds(
     return float((start_ms // 1000) + delta_s), delta_s
 
 
-def parse_log(log_path: Path) -> tuple[bool, bool, list[str], list[RecorderMarker]]:
+def parse_log(log_path: Path) -> tuple[bool, list[str], list[RecorderMarker]]:
     if not log_path.is_file():
         raise FileNotFoundError(f"log not found: {log_path}")
     lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
     started = any(STARTUP_MARKER in line for line in lines)
-    disabled = any(DISABLED_MARKER in line for line in lines)
     markers: list[RecorderMarker] = []
     for line_idx, line in enumerate(lines):
         match = RECORDER_RE.search(line)
         if match:
             markers.append(RecorderMarker(line_idx, int(match.group(1)), match.group(2).strip()))
-    return started, disabled, lines, markers
+    return started, lines, markers
 
 
 def find_step_slice(
@@ -652,11 +659,8 @@ def main() -> int:
     args = parser.parse_args()
 
     log_path = Path(args.log)
-    started, disabled, all_lines, markers = parse_log(log_path)
+    started, all_lines, markers = parse_log(log_path)
 
-    if disabled:
-        print(f"doctor: FAILED - log contains '{DISABLED_MARKER}'", file=sys.stderr)
-        return 1
     if not started:
         print(f"doctor: FAILED - missing '{STARTUP_MARKER}' in {log_path}", file=sys.stderr)
         return 1

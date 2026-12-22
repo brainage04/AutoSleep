@@ -6,9 +6,11 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.PathNavigationRegion;
@@ -51,7 +53,6 @@ final class BedWalker extends ClientInput {
     private @Nullable ClientInput playersInput;
     private int doorCooldown;
 
-    /** Keeps the path it had when there is no way to the bed. */
     boolean findPath(final LocalPlayer player, final BlockPos bed) {
         final BlockPos from = player.blockPosition();
         final PathNavigationRegion region =
@@ -68,14 +69,11 @@ final class BedWalker extends ClientInput {
                         MAX_PATH_LENGTH,
                         1,
                         1.0F);
-        if (found == null || !found.canReach()) {
-            return false;
-        }
-        this.path = found;
-        return true;
+        this.path = found != null && found.canReach() ? found : null;
+        return this.path != null;
     }
 
-    /** Sets the next tick's input, and returns whether the player is still on the path. */
+    /** Sets the next tick's input. False: the path no longer holds, so find another. */
     boolean steer(final Minecraft minecraft, final LocalPlayer player) {
         if (player.input != this) {
             this.playersInput = player.input;
@@ -84,7 +82,7 @@ final class BedWalker extends ClientInput {
         }
         this.standStill();
         if (this.path == null) {
-            return false;
+            return true;
         }
         while (!this.path.isDone() && reached(player, this.path)) {
             this.path.advance();
@@ -96,7 +94,7 @@ final class BedWalker extends ClientInput {
         final Node node = this.path.getNextNode();
         final Vec3 way = wayTo(player, node);
         final double distance = way.horizontalDistance();
-        if (distance > OFF_PATH) {
+        if (distance > OFF_PATH || !holds(player, node)) {
             this.path = null;
             return false;
         }
@@ -125,7 +123,7 @@ final class BedWalker extends ClientInput {
         return true;
     }
 
-    void standStill() {
+    private void standStill() {
         this.keyPresses = Input.EMPTY;
         this.moveVector = Vec2.ZERO;
     }
@@ -136,10 +134,33 @@ final class BedWalker extends ClientInput {
 
     void stop(@Nullable final LocalPlayer player) {
         this.path = null;
+        this.release(player);
+    }
+
+    /** Gives the player their own input back until the next {@link #steer}. */
+    void release(@Nullable final LocalPlayer player) {
         if (player != null && player.input == this) {
             player.input = this.playersInput;
         }
         this.playersInput = null;
+    }
+
+    /** Whether the ground the path was found on is still there. */
+    private static boolean holds(final LocalPlayer player, final Node node) {
+        if (isHanging(node)) {
+            return true;
+        }
+        final BlockPos pos = node.asBlockPos();
+        final BlockPos ground = pos.below();
+        return player.level().getFluidState(pos).isEmpty()
+                && !player.level()
+                        .getBlockState(ground)
+                        .getCollisionShape(player.level(), ground)
+                        .isEmpty();
+    }
+
+    private static boolean isHanging(final Node node) {
+        return node.type == PathType.OPEN || node.type == PathType.WATER;
     }
 
     private static boolean reached(final LocalPlayer player, final Path path) {
@@ -165,10 +186,9 @@ final class BedWalker extends ClientInput {
 
     private static Vec3 wayTo(final LocalPlayer player, final Node node) {
         final BlockPos pos = node.asBlockPos();
-        final boolean hanging = node.type == PathType.OPEN || node.type == PathType.WATER;
         final double floor =
-                hanging ? node.y : WalkNodeEvaluator.getFloorLevel(player.level(), pos);
-        return new Vec3(node.x + 0.5D, floor, node.z + 0.5D).subtract(player.position());
+                isHanging(node) ? node.y : WalkNodeEvaluator.getFloorLevel(player.level(), pos);
+        return Vec3.upFromBottomCenterOf(pos, floor - node.y).subtract(player.position());
     }
 
     private void useDoorAhead(final Minecraft minecraft, final LocalPlayer player, final Vec3 way) {
@@ -201,10 +221,12 @@ final class BedWalker extends ClientInput {
     /** The path finder asks a mob for its size and place: this one is never in the level. */
     private static final class Body extends Mob {
         private final boolean inWater;
+        private final int safeFall;
 
         Body(final LocalPlayer player) {
             super(EntityType.ZOMBIE, player.level());
             this.inWater = player.isInWater();
+            this.safeFall = Mth.floor(player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE));
             this.setPos(player.position());
             this.setOnGround(player.onGround());
             this.setPathfindingMalus(PathType.DAMAGE_FIRE, -1.0F);
@@ -213,6 +235,11 @@ final class BedWalker extends ClientInput {
             // The path finder does not look for a drop under an open trapdoor.
             this.setPathfindingMalus(PathType.TRAPDOOR, -1.0F);
             this.setPathfindingMalus(PathType.DANGER_TRAPDOOR, -1.0F);
+        }
+
+        @Override
+        public int getMaxFallDistance() {
+            return Math.min(super.getMaxFallDistance(), this.safeFall);
         }
 
         @Override
@@ -234,8 +261,10 @@ final class BedWalker extends ClientInput {
         public PathType getPathType(
                 final PathfindingContext pathContext, final int x, final int y, final int z) {
             final BlockState state = pathContext.getBlockState(this.probe.set(x, y, z));
+            // A gate, unlike a door, can hang over a drop or lava.
             return state.getBlock() instanceof FenceGateBlock
                             && !state.getValue(FenceGateBlock.OPEN)
+                            && pathContext.getPathTypeFromState(x, y - 1, z) == PathType.BLOCKED
                     ? PathType.DOOR_WOOD_CLOSED
                     : super.getPathType(pathContext, x, y, z);
         }

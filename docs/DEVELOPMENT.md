@@ -58,7 +58,7 @@ A use that fails any of those, or any use while the player is out of reach of th
 
 Each of those steps starts its night from a day, because a player woken at night stays up until the next night.
 
-`SafeguardsClientGameTest` checks what the player keeps control of and what the mod does with a bed it cannot use: steps 19 to 40 on a dedicated server, steps 41 to 45 in singleplayer. Each step builds its own stage by day and then sets midnight with time stopped.
+`SafeguardsClientGameTest` checks what the player keeps control of and what the mod does with a bed it cannot use: steps 19 to 41 on a dedicated server, steps 42 to 46 in singleplayer. Each step builds its own stage by day and then sets midnight with time stopped.
 
 |Step|Id|Situation|Expected|
 |---|---|---|---|
@@ -84,30 +84,34 @@ Each of those steps starts its night from a day, because a player woken at night
 |38|`moving-at-nightfall`|a bed out of reach, the player holds a movement key as night falls|no walk and no message while the key is down, then walks and sleeps|
 |39|`screen-open`|a bed in reach, the inventory open|no turn and no use while it is open, sleeps once it is closed|
 |40|`spectator`|a bed in reach, the player in spectator mode|no turn and no use, sleeps once back in survival|
-|41|`walk-paused`|singleplayer, a bed out of reach, the pause menu open for 31 s during the walk|no message, sleeps in that bed once the menu is closed|
-|42|`walk-paused-overlay`|the same, the game paused for 31 s under an overlay with no screen, as during a resource reload|no message, sleeps in that bed once the overlay is gone|
-|43|`turn-paused-overlay`|singleplayer, midnight, a bed out of the search range, and while an overlay pauses the game the player is moved into reach of it|no turn and no use while paused, sleeps once the overlay is gone|
-|44|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
-|45|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
+|41|`spectator-during-the-walk`|the player changes to spectator mode during the walk|flies freely, sleeps once back in survival|
+|42|`walk-paused`|singleplayer, a bed out of reach, the pause menu open for 31 s during the walk|no message, sleeps in that bed once the menu is closed|
+|43|`walk-paused-overlay`|the same, the game paused for 31 s under an overlay with no screen, as during a resource reload|no message, sleeps in that bed once the overlay is gone|
+|44|`turn-paused-overlay`|singleplayer, midnight, a bed out of the search range, and while an overlay pauses the game the player is moved into reach of it|no turn and no use while paused, sleeps once the overlay is gone|
+|45|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
+|46|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
 
-`TerrainClientGameTest` checks the walk itself in singleplayer, steps 46 to 59. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire.
+`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 63. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire.
 
 |Step|Id|Between the player and the bed|Expected|
 |---|---|---|---|
-|46|`terrain-stairs`|a flight of stairs up|sleeps|
-|47|`terrain-ladder-up`|a ladder four blocks up|sleeps|
-|48|`terrain-ladder-down`|a ladder five blocks down|sleeps|
-|49|`terrain-door`|a closed door|sleeps|
-|50|`terrain-open-door-across`|an open door whose panel is across the way|sleeps|
-|51|`terrain-gate`|a closed fence gate|sleeps|
-|52|`terrain-fence`|a fence with a gap at the side|sleeps|
-|53|`terrain-one-block-step`|a step one block up and down|sleeps|
-|54|`terrain-drop`|a drop of three blocks|sleeps|
-|55|`terrain-water`|a pool two blocks deep|sleeps|
-|56|`terrain-lava`|a winding path one block wide in lava|sleeps|
-|57|`terrain-magma`|magma blocks on two thirds of the way|sleeps|
-|58|`terrain-deep-drop`|a drop of three and a half blocks, which hurts|stays, tells the player once|
-|59|`terrain-gap`|a gap of five blocks|stays, tells the player once|
+|47|`terrain-stairs`|a flight of stairs up|sleeps|
+|48|`terrain-ladder-up`|a ladder four blocks up|sleeps|
+|49|`terrain-ladder-down`|a ladder five blocks down|sleeps|
+|50|`terrain-door`|a closed door|sleeps|
+|51|`terrain-open-door-across`|an open door whose panel is across the way|sleeps|
+|52|`terrain-gate`|a closed fence gate|sleeps|
+|53|`terrain-fence`|a fence with a gap at the side|sleeps|
+|54|`terrain-one-block-step`|a step one block up and down|sleeps|
+|55|`terrain-drop`|a drop of three blocks|sleeps|
+|56|`terrain-water`|a pool two blocks deep|sleeps|
+|57|`terrain-lava`|a winding path one block wide in lava|sleeps|
+|58|`terrain-magma`|magma blocks on two thirds of the way|sleeps|
+|59|`terrain-deep-drop`|a drop of three and a half blocks, which hurts|stays, tells the player once|
+|60|`terrain-gate-over-a-drop`|a closed fence gate over a drop|stays, tells the player once|
+|61|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
+|62|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole|
+|63|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell
 ./gradlew runClientGameTest

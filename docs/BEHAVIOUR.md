@@ -22,10 +22,11 @@ On a server the walk starts on the first tick the game lets you sleep. In single
 ## Walking to the bed
 
 The mod finds the way with Minecraft's own mob path finder and presses forward and jump for you. It looks again every second, so a changed world changes the way.
-A walk opens doors and fence gates, climbs ladders, swims and steps up one block. It never breaks or places a block, and never drops more than 3 blocks, which would hurt.
+A walk opens doors and fence gates, climbs ladders, swims and steps up one block. It never breaks or places a block, and never takes a drop that would hurt you, more than 3 blocks at most.
 It never walks through lava, fire, magma blocks, cactus or powder snow, and it slows down beside lava. It does not cross trapdoors, climb vines or scaffolding, or jump over gaps.
 
 A walk starts only while you press no movement key (forward, back, left, right, jump or sneak) and ride nothing. A movement key pressed during a walk hands control back to you: the mod stops for the rest of the night and says so in chat. The next night it works again.
+Moving while the mod waits out monsters at a bed does not stop it, because you may be fighting them: walk out of reach of the bed for that.
 While a screen is open the walk stands still, and goes on when you close it.
 
 ## Staying up
