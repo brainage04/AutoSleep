@@ -7,7 +7,7 @@ set -uo pipefail
 
 : "${OUT:?OUT must be the recording directory}"
 : "${SCREEN:=1920x1080}"
-: "${FPS:=30}"
+: "${FPS:=60}"
 mkdir -p "$OUT"
 
 # The video and the game's sound go to separate files, the sound as the sink's own 32-bit float samples. Vanilla plays

@@ -110,7 +110,7 @@ xvfb-run -a --server-args="-screen 0 1920x1080x24" \
 
 The client GameTest window is 1920x1080 at GUI scale 3, so it fills that screen with the same 640x360 GUI pixels these recordings have always shown.
 
-`scripts/record-client-gametest.sh` builds the mod, runs the unit tests and records the client GameTests the same way into `build/recording/raw.mp4`.
+`scripts/record-client-gametest.sh` builds the mod, runs the unit tests and records the client GameTests the same way into `build/recording/raw.mp4` at 60 frames a second, with the client capped at 60 (`maxFps` in `build.gradle`). Record on a GPU display.
 On a host with a GPU display for recordings, name it in `AUTOSLEEP_RECORDING_DISPLAY` (`:1`) or in `/etc/gametest-recording-display` (`:1 NVIDIA`): the run then draws on that display, holds it under `/tmp/.gtr-recording-display-1.lock` for the whole take, and fails unless the client reports an NVIDIA renderer.
 When a PulseAudio server is reachable it also records the game's sound: the game plays into a private null sink at 0.00 dB (`audio-sink-inputs.txt`), ffmpeg records that sink's monitor as 32-bit float (`-c:a pcm_f32le` before `-i`, avoiding 16-bit detail loss on -42 dBFS footsteps) into `build/recording/raw-audio.wav`, and the sink is removed afterwards, so the desktop's own output is never touched. Footsteps play at 0.15 volume (`Entity.java:1328`), so keep capture at unity rather than adding a fixed capture gain. The scene uses a plank floor because grass steps put 92% of their energy above 4 kHz compared with 0.2% for wood steps.
 Without one (or with `AUTOSLEEP_RECORDING_AUDIO=off`) it records video only and says so.
