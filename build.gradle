@@ -63,7 +63,6 @@ processResources {
 	inputs.property "mod_id", project.properties.mod_id
 	inputs.property "mod_version", project.version
 	inputs.property "mod_name", project.properties.mod_name
-	inputs.property "loader_version", project.properties.loader_version
 	inputs.property "minecraft_version", project.properties.minecraft_version
 
 	filesMatching("fabric.mod.json") {
@@ -71,7 +70,6 @@ processResources {
 				"mod_id": inputs.properties.mod_id,
 				"mod_version": inputs.properties.mod_version,
 				"mod_name": inputs.properties.mod_name,
-				"loader_version": inputs.properties.loader_version,
 				"minecraft_version": inputs.properties.minecraft_version,
 		])
 	}

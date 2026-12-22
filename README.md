@@ -17,7 +17,7 @@ AutoSleep is a client-side only Fabric mod for Minecraft 1.21.11 that puts you t
 
 - Minecraft 1.21.11
 - Java 21+
-- [Fabric Loader](https://fabricmc.net/use/) 0.19.2+ with [Fabric API](https://modrinth.com/mod/fabric-api) ([download the latest release](https://modrinth.com/mod/fabric-api/versions))
+- [Fabric Loader](https://fabricmc.net/use/) 0.19.5+ with [Fabric API](https://modrinth.com/mod/fabric-api) ([download the latest release](https://modrinth.com/mod/fabric-api/versions))
 
 ## Compatibility
 
