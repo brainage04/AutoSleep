@@ -369,8 +369,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                             final Vec3 eye = client.player.getEyePosition();
                             final float toRed = BedLook.yawTo(eye, Vec3.atCenterOf(this.redBed));
                             final float toBlue = BedLook.yawTo(eye, Vec3.atCenterOf(this.blueBed));
-                            return BedLook.normalizeYaw(
-                                    toRed + Mth.wrapDegrees(toBlue - toRed) / 2.0F);
+                            return Mth.wrapDegrees(toRed + Mth.wrapDegrees(toBlue - toRed) / 2.0F);
                         });
         this.command(
                 "tp @a " + x + " " + this.y + " " + z + " " + yaw + " " + LOOK_DOWN_AT_THE_FLOOR);

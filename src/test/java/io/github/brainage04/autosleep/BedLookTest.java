@@ -53,19 +53,4 @@ class BedLookTest {
                         assertEquals(
                                 0.0F, BedLook.pitchTo(EYE, new Vec3(0.5D, 2.62D, 4.5D)), 1.0E-4F));
     }
-
-    @Test
-    void oneLookCoversTheFullTurnInOneStep() {
-        // The mod no longer walks the view round at so many degrees a tick: the first step is the
-        // whole turn.
-        assertAll(
-                () ->
-                        assertEquals(
-                                0.0F,
-                                BedLook.normalizeYaw(BedLook.yawTo(EYE, EYE.add(0.0D, 0.0D, 4.0D))),
-                                1.0E-4F),
-                () -> assertEquals(-170.0F, BedLook.normalizeYaw(190.0F), 1.0E-4F),
-                () -> assertEquals(170.0F, BedLook.normalizeYaw(-190.0F), 1.0E-4F),
-                () -> assertEquals(-180.0F, BedLook.normalizeYaw(180.0F), 1.0E-4F));
-    }
 }

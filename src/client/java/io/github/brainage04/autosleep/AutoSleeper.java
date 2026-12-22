@@ -394,7 +394,8 @@ public final class AutoSleeper {
                                 SEARCH_RADIUS_HORIZONTAL,
                                 SEARCH_RADIUS_VERTICAL,
                                 SEARCH_RADIUS_HORIZONTAL))) {
-            final double distance = player.position().distanceToSqr(Vec3.atBottomCenterOf(pos));
+            final double distance =
+                    player.distanceToSqr(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
             if (distance >= nearestDistance
                     || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) {
                 continue;

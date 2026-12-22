@@ -11,7 +11,7 @@ final class BedLook {
 
     static void lookAt(final LocalPlayer player, final Vec3 target) {
         final Vec3 eye = player.getEyePosition();
-        final float yaw = normalizeYaw(yawTo(eye, target));
+        final float yaw = Mth.wrapDegrees(yawTo(eye, target));
         final float pitch = pitchTo(eye, target);
         player.setYRot(yaw);
         player.setXRot(pitch);
@@ -28,9 +28,5 @@ final class BedLook {
         final double horizontal =
                 Math.sqrt(Mth.square(target.x - eye.x) + Mth.square(target.z - eye.z));
         return (float) -Math.toDegrees(Mth.atan2(target.y - eye.y, horizontal));
-    }
-
-    static float normalizeYaw(final float yaw) {
-        return Mth.wrapDegrees(yaw);
     }
 }

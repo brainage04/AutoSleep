@@ -82,7 +82,7 @@ Select the feature file from `skill://verify-autosleep/features/README.md`:
 
 Each feature maps to exact GameTest classes, methods, and step IDs emitted by `ClientGameTestRecordingHud.step(id, title, expected)`. Because `FabricClientGameTestRunner` only filters by mod ID (`fabric-client-gametest` entrypoint provider), driving any single feature executes the full `runClientGameTest` suite and extracts the matching step's logs and frames. Pass comma-separated step IDs to `--step` (for example `--step in-reach,out-of-reach`) to collect proof for multiple features from one run.
 
-Note that `scripts/record-client-gametest.sh` runs `./gradlew --no-daemon build` first, which already executes the full JUnit suite (`AutoSleepMetadataTest`, `BedLookTest`).
+Note that `scripts/record-client-gametest.sh` runs `./gradlew --no-daemon build` first, which already executes the full JUnit suite (`BedLookTest`, `ViewTurnTest`).
 
 ## Evidence
 
