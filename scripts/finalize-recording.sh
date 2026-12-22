@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-recordings=${AUTOSLEEP_RECORDINGS:-/home/thomas/agent-work/recordings-20261030}
+: "${AUTOSLEEP_RECORDINGS:?set AUTOSLEEP_RECORDINGS to the folder for the video and sidecar}"
+recordings=$(realpath "$AUTOSLEEP_RECORDINGS")
 tag=${1:?usage: finalize-recording.sh OUT_TAG JOB_PEAK_MEMORY}
 peak=${2:?usage: finalize-recording.sh OUT_TAG JOB_PEAK_MEMORY}
 video="$recordings/autosleep-$(date +%Y%m%d)-$tag.mp4"
@@ -19,7 +20,7 @@ if [ -z "$renderer" ]; then
 fi
 
 python3 ../../scripts/make-sidecar.py --video "$video" --segments "segments-$tag.json" \
-	--out "${video%.mp4}.json" --host thomas-server2 --peak "$peak" --renderer "$renderer" \
+	--out "${video%.mp4}.json" --host "${AUTOSLEEP_HOST:-$(hostname)}" --peak "$peak" --renderer "$renderer" \
 	--commit "$(git -C ../.. rev-parse --short HEAD)" --audio \
 	--raw "$(pwd)/raw.mp4" --ask A-0384 --ask A-0383 \
 	--note "Cut from the recorded client GameTest run with scripts/trim-scenarios.py on the [CLIENT_GAMETEST_RECORDER] epoch-millis lines: 0.10 s after each step marker, and 0.9 s (1.6 s in the in-reach scenario) after the marker that ends the step." \
