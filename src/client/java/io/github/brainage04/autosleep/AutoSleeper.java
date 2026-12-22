@@ -1,22 +1,11 @@
 package io.github.brainage04.autosleep;
 
-import baritone.api.BaritoneAPI;
-import baritone.api.IBaritone;
-import baritone.api.Settings;
-import baritone.api.command.ICommand;
-import baritone.api.command.registry.Registry;
-import baritone.api.event.events.PathEvent;
-import baritone.api.event.listener.AbstractGameEventListener;
-import baritone.api.pathing.goals.Goal;
-import baritone.api.pathing.goals.GoalGetToBlock;
-import baritone.api.process.IBaritoneProcess;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
@@ -86,46 +75,21 @@ public final class AutoSleeper {
 
     private int notSafeTicks;
 
-    private int commandDepth;
-
-    private boolean playerChatControl;
-
     private final Map<Question, Integer> failedTries = new HashMap<>();
 
     private @Nullable Aim aim;
 
     private @Nullable Question usedBed;
 
+    private final BedWalker walker = new BedWalker();
+
     private @Nullable Walk walk;
 
     private int walkTicks;
 
-    private boolean walkFailed;
-
     private volatile @Nullable ServerAnswer serverAnswer;
 
     private @Nullable Question lastQuestion;
-
-    AutoSleeper() {
-        final Settings settings = BaritoneAPI.getSettings();
-        this.playerChatControl = settings.chatControl.value;
-        // Let chat like "help me" reach the server (SafeguardsClientGameTest.java:277-288).
-        settings.chatControl.value = false;
-        this.wrapCommands();
-        baritone()
-                .getGameEventHandler()
-                .registerEventListener(
-                        new AbstractGameEventListener() {
-                            @Override
-                            public void onPathEvent(final PathEvent event) {
-                                if (event == PathEvent.CALC_FAILED
-                                        && AutoSleeper.this.walk != null
-                                        && ownsWalk(AutoSleeper.this.walk)) {
-                                    AutoSleeper.this.walkFailed = true;
-                                }
-                            }
-                        });
-    }
 
     public void tick(final Minecraft minecraft) {
         final LocalPlayer player = minecraft.player;
@@ -138,12 +102,13 @@ public final class AutoSleeper {
         if (level != this.lastLevel) {
             this.lastLevel = level;
             this.levelTicks = 0;
+            this.stopWalking();
         } else if (counts(minecraft, EnumClock.WORLD)) {
             this.levelTicks++;
         }
 
         if (player == null || level == null || minecraft.gameMode == null) {
-            this.endWalk();
+            this.stopWalking();
             this.startNewNight();
             this.maySleepHere = false;
             return;
@@ -185,17 +150,25 @@ public final class AutoSleeper {
         }
 
         final boolean playerCanAct = counts(minecraft, EnumClock.PLAYER);
-        if (this.walk != null) {
-            final Walk ended = this.walk;
-            if (this.walkFailed || playerCanAct && ++this.walkTicks > WALK_DEADLINE_TICKS) {
+        if (this.walk != null && !playerCanAct) {
+            this.walker.standStill();
+        } else if (this.walk != null) {
+            final Walk current = this.walk;
+            if (movementKeyDown(minecraft.options)) {
                 this.stopWalking();
-                this.fail(player, ended.bed(), TRIES_PER_BED, BED_UNREACHABLE_MESSAGE);
+                this.stayUp = Night.of(world, level);
+                player.displayClientMessage(Component.translatable(STOPPED_MESSAGE), false);
+                return;
+            }
+            if (player.isPassenger()) {
+                this.stopWalking();
+            } else if (++this.walkTicks > WALK_DEADLINE_TICKS) {
+                this.stopWalking();
+                this.fail(player, current.bed(), TRIES_PER_BED, BED_UNREACHABLE_MESSAGE);
                 this.cooldownTicks = 0;
-            } else if (!ownsWalk(ended)) {
-                this.stopWalking();
-                if (inReach(player, ended.target())) {
-                    this.cooldownTicks = 0;
-                }
+            } else if (!this.walker.steer(minecraft, player)
+                    || this.walker.arrived() && inReach(player, current.target())) {
+                this.cooldownTicks = 0;
             }
         }
         this.forgetGoneNotSafeBed(world, level);
@@ -207,7 +180,7 @@ public final class AutoSleeper {
             this.notSafe = this.notSafe.givenUpNow();
             tell(player, BED_NOT_SAFE_MESSAGE, this.notSafe.head());
         }
-        if (!playerCanAct || this.walk == null && baritoneBusy()) {
+        if (!playerCanAct) {
             this.aim = null;
             return;
         }
@@ -248,25 +221,14 @@ public final class AutoSleeper {
         if (inReach(player, bed)) {
             this.stopWalking();
             if (!usesHeldItem(player)) {
-                lookAt(player, bed);
+                BedLook.lookAt(player, Vec3.atCenterOf(bed));
                 this.aim = new Aim(question, bed);
             }
         } else if (this.notSafe != null && this.notSafe.night().inWorld(world)) {
             this.stopWalking();
-        } else if (this.walk == null || !this.walk.bed().equals(question)) {
-            this.walkTo(question, bed);
+        } else {
+            this.walkTo(minecraft, player, question, bed);
         }
-    }
-
-    private static void lookAt(final LocalPlayer player, final BlockPos bed) {
-        final Vec3 eye = player.getEyePosition();
-        final Vec3 target = Vec3.atCenterOf(bed);
-        final float yaw = BedLook.normalizeYaw(BedLook.yawTo(eye, target));
-        final float pitch = BedLook.pitchTo(eye, target);
-        player.setYRot(yaw);
-        player.setXRot(pitch);
-        player.yRotO = yaw;
-        player.xRotO = pitch;
     }
 
     private void use(
@@ -341,48 +303,6 @@ public final class AutoSleeper {
         this.usedBed = null;
         this.lastQuestion = null;
         this.serverAnswer = null;
-    }
-
-    private void wrapCommands() {
-        final Registry<ICommand> registry = baritone().getCommandManager().getRegistry();
-        final List<ICommand> commands = new ArrayList<>(registry.entries);
-        commands.forEach(registry::unregister);
-        // Baritone prepends commands, so reverse to keep precedence (Registry.java:71-78).
-        for (ICommand command : commands.reversed()) {
-            registry.register(new PlayerCommand(command, this));
-        }
-    }
-
-    void beforePlayerCommand() {
-        if (this.commandDepth++ > 0) {
-            return;
-        }
-        BaritoneAPI.getSettings().chatControl.value = this.playerChatControl;
-        final Minecraft minecraft = Minecraft.getInstance();
-        final LocalPlayer player = minecraft.player;
-        final ClientLevel level = minecraft.level;
-        @Nullable final Object world = world(minecraft);
-        final boolean waitingOutMonsters =
-                this.notSafe != null
-                        && !this.notSafe.givenUp()
-                        && this.notSafe.night().inWorld(world);
-        if ((this.walk != null || waitingOutMonsters) && player != null && level != null) {
-            this.stopWalking();
-            this.stayUp = Night.of(world, level);
-            if (waitingOutMonsters) {
-                this.notSafe = this.notSafe.givenUpNow();
-            }
-            player.displayClientMessage(Component.translatable(STOPPED_MESSAGE), false);
-        }
-    }
-
-    void afterPlayerCommand() {
-        if (--this.commandDepth > 0) {
-            return;
-        }
-        final Settings settings = BaritoneAPI.getSettings();
-        this.playerChatControl = settings.chatControl.value;
-        settings.chatControl.value = false;
     }
 
     private static boolean sameBed(
@@ -487,49 +407,47 @@ public final class AutoSleeper {
                 && player.isWithinBlockInteractionRange(bed, 0.0D);
     }
 
-    private void walkTo(final Question bed, final BlockPos target) {
-        final Settings settings = BaritoneAPI.getSettings();
-        final SavedSettings saved =
-                this.walk != null ? this.walk.saved() : SavedSettings.of(settings);
-        settings.allowBreak.value = false;
-        settings.allowPlace.value = false;
-        settings.allowWaterBucketFall.value = false;
-        final Goal goal = new GoalGetToBlock(target);
-        this.walk = new Walk(bed, target, goal, saved);
-        this.walkTicks = 0;
-        this.walkFailed = false;
-        baritone().getCustomGoalProcess().setGoalAndPath(goal);
+    /** Starts a walk, or finds the path again each second of one: the world may have changed. */
+    private void walkTo(
+            final Minecraft minecraft,
+            final LocalPlayer player,
+            final Question bed,
+            final BlockPos target) {
+        if (!player.onGround() && !player.isInWater() || player.isPassenger()) {
+            return;
+        }
+        final boolean newWalk = this.walk == null || !this.walk.bed().equals(bed);
+        if (this.walk == null && movementKeyDown(minecraft.options)) {
+            return;
+        }
+        final boolean found = this.walker.findPath(player, target);
+        final boolean onThePath = (found || !newWalk) && this.walker.steer(minecraft, player);
+        if (!found && !onThePath) {
+            this.stopWalking();
+            this.fail(player, bed, TRIES_PER_BED, BED_UNREACHABLE_MESSAGE);
+            this.cooldownTicks = 0;
+            return;
+        }
+        if (newWalk) {
+            this.walkTicks = 0;
+        }
+        this.walk = new Walk(bed, target);
     }
 
     private void stopWalking() {
-        if (this.walk != null && ownsWalk(this.walk)) {
-            baritone().getPathingBehavior().cancelEverything();
-        }
-        this.endWalk();
-    }
-
-    private void endWalk() {
         if (this.walk != null) {
-            this.walk.saved().restore(BaritoneAPI.getSettings());
+            this.walker.stop(Minecraft.getInstance().player);
             this.walk = null;
         }
-        this.walkFailed = false;
     }
 
-    private static boolean ownsWalk(final Walk walk) {
-        return baritone().getCustomGoalProcess().getGoal() == walk.goal();
-    }
-
-    private static boolean baritoneBusy() {
-        return baritone()
-                .getPathingControlManager()
-                .mostRecentInControl()
-                .filter(IBaritoneProcess::isActive)
-                .isPresent();
-    }
-
-    private static IBaritone baritone() {
-        return BaritoneAPI.getProvider().getPrimaryBaritone();
+    private static boolean movementKeyDown(final Options options) {
+        return options.keyUp.isDown()
+                || options.keyDown.isDown()
+                || options.keyLeft.isDown()
+                || options.keyRight.isDown()
+                || options.keyJump.isDown()
+                || options.keyShift.isDown();
     }
 
     private record Question(ClientLevel level, BlockPos head) {}
@@ -538,7 +456,7 @@ public final class AutoSleeper {
 
     private record Aim(Question bed, BlockPos target) {}
 
-    private record Walk(Question bed, BlockPos target, Goal goal, SavedSettings saved) {}
+    private record Walk(Question bed, BlockPos target) {}
 
     private record Night(@Nullable Object world, ResourceKey<Level> dimension, long day) {
         static Night of(@Nullable final Object world, final ClientLevel level) {
@@ -615,21 +533,5 @@ public final class AutoSleeper {
 
     private static long dayOf(final ClientLevel level) {
         return level.getDayTime() / SharedConstants.TICKS_PER_GAME_DAY;
-    }
-
-    private record SavedSettings(
-            boolean allowBreak, boolean allowPlace, boolean allowWaterBucketFall) {
-        static SavedSettings of(final Settings settings) {
-            return new SavedSettings(
-                    settings.allowBreak.value,
-                    settings.allowPlace.value,
-                    settings.allowWaterBucketFall.value);
-        }
-
-        void restore(final Settings settings) {
-            settings.allowBreak.value = this.allowBreak;
-            settings.allowPlace.value = this.allowPlace;
-            settings.allowWaterBucketFall.value = this.allowWaterBucketFall;
-        }
     }
 }

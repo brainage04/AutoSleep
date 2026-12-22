@@ -2,14 +2,6 @@ package io.github.brainage04.autosleep;
 
 import static io.github.brainage04.autosleep.ClientGameTestRecordingHud.step;
 
-import baritone.api.BaritoneAPI;
-import baritone.api.IBaritone;
-import baritone.api.Settings;
-import baritone.api.pathing.goals.Goal;
-import baritone.api.pathing.goals.GoalBlock;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -25,7 +17,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -100,7 +91,6 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
     private final List<String> failures = new ArrayList<>();
     private final List<BlockPos> serverBedUses = new CopyOnWriteArrayList<>();
     private final AtomicInteger clientBedUses = new AtomicInteger();
-    private final List<String> serverChat = new CopyOnWriteArrayList<>();
     private final List<TranslatableContents> modMessages = new CopyOnWriteArrayList<>();
     private ClientGameTestContext context;
     private TestServerContext server;
@@ -145,8 +135,6 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                     }
                     return InteractionResult.PASS;
                 });
-        ServerMessageEvents.CHAT_MESSAGE.register(
-                (message, sender, params) -> this.serverChat.add(message.signedContent()));
         ClientReceiveMessageEvents.GAME.register(
                 (message, overlay) -> {
                     if (message.getContents() instanceof TranslatableContents translatable
@@ -163,7 +151,6 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
             this.connection = dedicated.connect();
             try {
                 this.setUpServer();
-                this.run("chat-reaches-the-server", this::chatReachesTheServer);
                 this.run("stays-up-after-leaving-the-bed", this::staysUpAfterLeavingTheBed);
                 this.run(
                         "stays-up-in-its-own-dimension",
@@ -178,20 +165,14 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 this.run("monsters-nearby", this::keepsToABedWithMonstersNearby);
                 this.run("monster-stays", this::givesUpABedAMonsterNeverLeaves);
                 this.run("monster-walk-away", this::neverWalksBackToAMonstersBed);
-                this.run("monster-stop", this::stopsAtAMonstersBedOnStop);
                 this.run("monster-reconnect", this::keepsToAMonstersBedAcrossAReconnect);
                 this.run("monster-other-dimension", this::usesNoBedElsewhereAfterAMonstersBed);
                 this.run("monster-bed-broken", this::forgetsAMonstersBedOnceItIsGone);
                 this.run("bed-in-a-pit", this::neverUsesAWaterBucket);
                 this.run("walk-never-arrives", this::givesUpAWalkThatNeverArrives);
-                this.run(
-                        "walk-switches-beds", this::keepsThePlayersSettingsWhenTheWalkSwitchesBeds);
-                this.run("own-baritone-goal", this::leavesThePlayersBaritoneAlone);
-                this.run("goal-from-another-mod", this::keepsAGoalAnotherModSets);
-                this.run("stop-ends-the-walk", this::staysUpAfterStop);
-                this.run("mine-during-the-walk", this::letsThePlayerMineDuringTheWalk);
-                this.run("settings-file", this::keepsTheSettingsFileThePlayers);
-                this.run("own-chat-control", this::keepsThePlayersOwnChatControl);
+                this.run("walk-switches-beds", this::walksToANearerBedThatAppears);
+                this.run("moving-ends-the-walk", this::staysUpAfterThePlayerMoves);
+                this.run("moving-at-nightfall", this::waitsForAPlayerWhoMoves);
                 this.run("screen-open", this::waitsWhileAScreenIsOpen);
                 this.run("spectator", this::doesNothingInSpectatorMode);
             } finally {
@@ -261,7 +242,6 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                         this.watchedForWater = null;
                         TimePacketHold.reset();
                         ChunkPacketHold.reset();
-                        baritone().getPathingBehavior().cancelEverything();
                     });
             this.server.runOnServer(
                     minecraftServer -> minecraftServer.setDifficulty(Difficulty.PEACEFUL, true));
@@ -269,24 +249,6 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
             this.command("gamemode survival @a");
             this.command("clear @a");
             this.day();
-        }
-    }
-
-    private void chatReachesTheServer() {
-        step(
-                "chat-reaches-the-server",
-                "Chat \"help me\", which starts with a Baritone command",
-                "The server gets the message: Baritone does not take it as a command");
-        this.serverChat.clear();
-        // What the chat screen sends (ChatScreen#handleChatInput), and where Baritone looks for
-        // its commands (MixinClientPlayNetHandler#sendChatMessage in Baritone 1.17.0).
-        this.context.runOnClient(client -> client.player.connection.sendChat("help me"));
-        try {
-            this.context.waitFor(client -> this.serverChat.contains("help me"), 40);
-        } catch (AssertionError e) {
-            throw new AssertionError(
-                    "Expected the server to receive the chat message \"help me\", but it got "
-                            + this.serverChat);
         }
     }
 
@@ -546,7 +508,7 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.fallAsleepIn(open, SLEEP_TIMEOUT_TICKS);
         final boolean water = this.context.computeOnClient(client -> this.waterSeen);
         if (water) {
-            throw new AssertionError("Expected no water in the shaft, but Baritone placed some.");
+            throw new AssertionError("Expected no water in the shaft, but the walk placed some.");
         }
         final float health = this.context.computeOnClient(client -> client.player.getHealth());
         final float maxHealth =
@@ -557,49 +519,28 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.assertToldOnce(AutoSleeper.BED_UNREACHABLE_MESSAGE, pitBed);
     }
 
-    private void leavesThePlayersBaritoneAlone() {
+    private void waitsForAPlayerWhoMoves() {
         this.day();
         this.buildStage();
-        final BlockPos bed = CENTRE.offset(0, 0, 7);
+        final BlockPos bed = CENTRE.offset(0, 0, 8);
         this.placeBed(bed);
         this.standAt(CENTRE, 180.0F);
         step(
-                "own-baritone-goal",
-                "The player's own Baritone goal set by day, then nightfall",
-                "Keeps the player's goal and settings, and changes the settings only for its own walk");
-        this.assertSettings(true, "by day, before any walk");
-        final BlockPos goalPos = CENTRE.offset(-8, 0, 0);
-        final Goal playersGoal =
-                this.context.computeOnClient(
-                        client -> {
-                            baritone()
-                                    .getCommandManager()
-                                    .execute(
-                                            "goal "
-                                                    + goalPos.getX()
-                                                    + " "
-                                                    + goalPos.getY()
-                                                    + " "
-                                                    + goalPos.getZ());
-                            return baritone().getCustomGoalProcess().getGoal();
-                        });
-        if (playersGoal == null) {
-            throw new AssertionError("Baritone's goal command set no goal.");
-        }
+                "moving-at-nightfall",
+                "Midnight falls while the player holds a movement key, a bed out of reach",
+                "No walk and no message while the key is down, then walks and sleeps");
+        this.modMessages.clear();
+        this.context.getInput().holdKey(options -> options.keyJump);
         this.night();
         this.context.waitTicks(WATCH_TICKS);
-        this.assertGoal(playersGoal, "at night");
-        this.day();
-        this.context.waitTicks(5);
-        this.assertGoal(playersGoal, "at daybreak");
-        this.context.runOnClient(client -> baritone().getCommandManager().execute("stop"));
-        this.context.waitFor(client -> baritone().getCustomGoalProcess().getGoal() == null, 20);
-
-        this.night();
-        this.context.waitFor(client -> baritone().getCustomGoalProcess().isActive(), 10);
-        this.assertSettings(false, "during AutoSleep's walk");
+        final boolean walking =
+                this.context.computeOnClient(client -> client.player.input instanceof BedWalker);
+        this.context.getInput().releaseKey(options -> options.keyJump);
+        if (walking) {
+            throw new AssertionError("Expected no walk while the player holds a movement key.");
+        }
         this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
-        this.assertSettings(true, "after AutoSleep's walk ended in bed");
+        this.assertNoMessage();
     }
 
     private void waitsWhileAScreenIsOpen() {
@@ -813,8 +754,7 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.clientBedUses.set(0);
         this.context.waitTicks(AutoSleeper.NOT_SAFE_RETRY_TICKS * 2);
         final boolean walking =
-                this.context.computeOnClient(
-                        client -> baritone().getCustomGoalProcess().isActive());
+                this.context.computeOnClient(client -> client.player.input instanceof BedWalker);
         final BlockPos at = this.context.computeOnClient(client -> client.player.blockPosition());
         if (walking || !at.equals(away)) {
             throw new AssertionError(
@@ -822,26 +762,9 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                             + away.toShortString()
                             + ", but they are at "
                             + at.toShortString()
-                            + (walking ? " and Baritone walks" : ""));
+                            + (walking ? " and the mod walks" : ""));
         }
         this.assertNoBedUse("after the player moved away");
-    }
-
-    private void stopsAtAMonstersBedOnStop() {
-        final MonsterStage stage = this.buildMonsterStage();
-        step(
-                "monster-stop",
-                "Midnight, a bed in reach with a monster beside it; after the first refusal the"
-                        + " player types #stop, then #help",
-                "Stops for the night, says so once");
-        this.waitForTheFirstRefusal(stage);
-        this.playerCommand("#stop");
-        this.playerCommand("#help");
-        this.serverBedUses.clear();
-        this.clientBedUses.set(0);
-        this.context.waitTicks(AutoSleeper.NOT_SAFE_RETRY_TICKS * 2);
-        this.assertNoBedUse("after #stop");
-        this.assertToldOnce(AutoSleeper.STOPPED_MESSAGE);
     }
 
     private void keepsToAMonstersBedAcrossAReconnect() {
@@ -912,7 +835,7 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.day();
         this.buildStage();
         // A closed stone room whose oak door the server refuses to open, as spawn protection or a
-        // claim plugin does: Baritone has a path, but the walk never arrives.
+        // claim plugin does: there is a path, but the walk never arrives.
         final BlockPos door = CENTRE;
         final BlockPos roomBed = CENTRE.offset(0, 0, 6);
         final BlockPos open = CENTRE.offset(12, 0, -6);
@@ -965,7 +888,7 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.assertToldOnce(AutoSleeper.BED_UNREACHABLE_MESSAGE, roomBed);
     }
 
-    private void keepsThePlayersSettingsWhenTheWalkSwitchesBeds() {
+    private void walksToANearerBedThatAppears() {
         this.day();
         this.buildStage();
         final BlockPos far = CENTRE.offset(0, 0, 12);
@@ -977,52 +900,14 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 "walk-switches-beds",
                 "Midnight, a bed 12 blocks away; once the walk starts, a nearer bed appears beside"
                         + " the path",
-                "Walks to the nearer bed and gives the player's own Baritone settings back once"
-                        + " asleep in it");
-        this.assertSettings(true, "by day");
+                "Walks to the nearer bed and sleeps in it");
         this.night();
         this.waitForTheWalk();
         this.placeBed(near);
         this.fallAsleepIn(near, SLEEP_TIMEOUT_TICKS);
-        this.assertSettings(true, "after the walk switched beds and ended in bed");
     }
 
-    private void keepsAGoalAnotherModSets() {
-        this.day();
-        this.buildStage();
-        final BlockPos bed = CENTRE.offset(0, 0, 10);
-        this.placeBed(bed);
-        this.standAt(CENTRE, 180.0F);
-        step(
-                "goal-from-another-mod",
-                "Midnight; during the mod's walk another mod sends Baritone elsewhere through its API",
-                "Leaves that walk alone: the player arrives there");
-        this.night();
-        this.waitForTheWalk();
-        final BlockPos elsewhere = CENTRE.offset(-8, 0, 0);
-        this.context.runOnClient(
-                client ->
-                        baritone().getCustomGoalProcess().setGoalAndPath(new GoalBlock(elsewhere)));
-        try {
-            this.context.waitFor(
-                    client -> client.player.blockPosition().equals(elsewhere), SLEEP_TIMEOUT_TICKS);
-        } catch (AssertionError e) {
-            final BlockPos at =
-                    this.context.computeOnClient(client -> client.player.blockPosition());
-            final Goal goal =
-                    this.context.computeOnClient(
-                            client -> baritone().getCustomGoalProcess().getGoal());
-            throw new AssertionError(
-                    "Expected the other mod's walk to reach "
-                            + elsewhere.toShortString()
-                            + ", but the player is at "
-                            + at.toShortString()
-                            + " and Baritone's goal is "
-                            + goal);
-        }
-    }
-
-    private void staysUpAfterStop() {
+    private void staysUpAfterThePlayerMoves() {
         this.day();
         this.buildStage();
         final BlockPos bed = CENTRE.offset(0, 0, 8);
@@ -1031,146 +916,30 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.placeBed(other);
         this.standAt(CENTRE, 180.0F);
         step(
-                "stop-ends-the-walk",
-                "Midnight, two beds out of reach; the player types #stop during the walk to the"
-                        + " nearer one",
-                "Stops, says so once, gives the player's settings back, uses no bed for the rest of"
-                        + " the night, and sleeps the next night");
+                "moving-ends-the-walk",
+                "Midnight, two beds out of reach; the player presses a movement key during the walk"
+                        + " to the nearer one",
+                "Stops, says so once, uses no bed for the rest of the night, and sleeps the next"
+                        + " night");
         this.modMessages.clear();
         this.night();
         this.waitForTheWalk();
-        this.playerCommand("#stop");
-        this.assertSettings(true, "after #stop");
+        this.context.getInput().holdKeyFor(options -> options.keyLeft, 2);
         this.serverBedUses.clear();
         this.clientBedUses.set(0);
         this.context.waitTicks(WATCH_TICKS * 3);
         final boolean walking =
-                this.context.computeOnClient(
-                        client -> baritone().getCustomGoalProcess().isActive());
+                this.context.computeOnClient(client -> client.player.input instanceof BedWalker);
         if (walking) {
-            throw new AssertionError("Expected no walk after #stop, but Baritone walks again.");
+            throw new AssertionError(
+                    "Expected no walk after the player moved, but the mod walks again.");
         }
-        this.assertNoBedUse("after #stop");
+        this.assertNoBedUse("after the player moved");
         this.assertToldOnce(AutoSleeper.STOPPED_MESSAGE);
         this.day();
         this.standAt(CENTRE, 180.0F);
         this.night();
         this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
-    }
-
-    private void letsThePlayerMineDuringTheWalk() {
-        this.day();
-        this.buildStage();
-        final BlockPos bed = CENTRE.offset(0, 0, 10);
-        this.placeBed(bed);
-        this.standAt(CENTRE, 180.0F);
-        step(
-                "mine-during-the-walk",
-                "Midnight; during the mod's walk the player types #mine stone",
-                "Baritone mines with the player's own settings: the mod's walk ends first");
-        this.night();
-        this.waitForTheWalk();
-        this.playerCommand("#mine stone");
-        final boolean mining =
-                this.context.computeOnClient(client -> baritone().getMineProcess().isActive());
-        if (!mining) {
-            throw new AssertionError("Expected Baritone to mine, but it refused #mine.");
-        }
-        this.assertSettings(true, "while the player's #mine runs");
-    }
-
-    /**
-     * Reads {@code baritone/settings.txt} from disk: the player's own values only, whatever the
-     * mod's walk was doing when Baritone saved it. Closing the game mid-walk cannot be a step (the
-     * test runs inside that game); Baritone writes the file only from {@code #set}
-     * (SetCommand.java:58,131,205 in Baritone 1.17.0), so a closed game leaves the last save.
-     */
-    private void keepsTheSettingsFileThePlayers() {
-        this.day();
-        this.buildStage();
-        final BlockPos bed = CENTRE.offset(0, 0, 8);
-        this.placeBed(bed);
-        this.standAt(CENTRE, 180.0F);
-        step(
-                "settings-file",
-                "The player saves a Baritone setting by day; then a walk, a #set during a walk, a"
-                        + " reconnect and a trip to the Nether during walks",
-                "baritone/settings.txt only ever holds the player's own values");
-        this.playerCommand("#set chatDebug true");
-        final String saved = this.settingsFile();
-        if (!saved.lines().toList().contains("chatDebug true")) {
-            throw new AssertionError(
-                    "Expected the player's #set saved, but the file is:\n" + saved);
-        }
-        assertNoForcedValues(saved, "after the player's own #set by day");
-
-        this.night();
-        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
-        this.assertSettingsFile(saved, "after a walk to bed");
-
-        this.day();
-        this.standAt(CENTRE, 180.0F);
-        this.night();
-        this.waitForTheWalk();
-        this.playerCommand("#set chatDebug false");
-        final String afterSet = this.settingsFile();
-        assertNoForcedValues(afterSet, "after a #set during a walk");
-        this.assertSettingsFile(
-                saved.replace("chatDebug true\n", ""),
-                "after #set chatDebug false during a walk (only that line gone)");
-
-        this.day();
-        this.standAt(CENTRE, 180.0F);
-        this.night();
-        this.waitForTheWalk();
-        this.reconnect();
-        this.playerCommand("#set chatDebug true");
-        this.assertSettingsFile(saved, "after a reconnect during a walk, then #set chatDebug true");
-
-        this.day();
-        this.standAt(CENTRE, 180.0F);
-        this.night();
-        this.waitForTheWalk();
-        this.visitTheNether();
-        this.standAt(CENTRE, 180.0F);
-        this.playerCommand("#set chatDebug false");
-        this.assertSettingsFile(
-                afterSet, "after a trip to the Nether during a walk, then #set chatDebug false");
-
-        // Aliases run their target command through the command manager (CommandAlias.java:46-48
-        // in Baritone 1.17.0), so the wrapped target runs inside the wrapped alias.
-        this.day();
-        this.playerCommand("#modified");
-        this.playerCommand("#set chatDebug true");
-        this.assertSettingsFile(saved, "after #modified, then #set chatDebug true");
-        this.playerCommand("#reset all");
-        assertNoForcedValues(this.settingsFile(), "after #reset all");
-        this.playerCommand("#set chatDebug true");
-        final List<String> afterReset = this.settingsFile().lines().toList();
-        if (!afterReset.equals(List.of("chatDebug true"))) {
-            throw new AssertionError(
-                    "Expected baritone/settings.txt after #reset all, then #set chatDebug true, to"
-                            + " hold only chatDebug true, but it reads "
-                            + afterReset);
-        }
-    }
-
-    private void keepsThePlayersOwnChatControl() {
-        step(
-                "own-chat-control",
-                "By day the player turns Baritone's chatControl off with #set, then sets another"
-                        + " setting",
-                "baritone/settings.txt keeps the player's chatControl false");
-        this.playerCommand("#set chatControl false");
-        this.playerCommand("#set chatDebug false");
-        final List<String> lines = this.settingsFile().lines().toList();
-        this.playerCommand("#set chatControl true");
-        if (!lines.contains("chatControl false")) {
-            throw new AssertionError(
-                    "Expected the player's chatControl false kept in baritone/settings.txt, but it"
-                            + " reads "
-                            + lines);
-        }
     }
 
     private void keepsTheWalkThroughThePauseMenu() {
@@ -1515,107 +1284,13 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private void assertGoal(final Goal expected, final String when) {
-        final Goal goal =
-                this.context.computeOnClient(client -> baritone().getCustomGoalProcess().getGoal());
-        if (goal != expected) {
-            throw new AssertionError(
-                    "Expected the player's Baritone goal "
-                            + expected
-                            + " to stay "
-                            + when
-                            + ", but the goal is "
-                            + goal);
-        }
-    }
-
-    private void assertSettings(final boolean expected, final String when) {
-        final String values =
-                this.context.computeOnClient(
-                        client -> {
-                            final Settings settings = BaritoneAPI.getSettings();
-                            return settings.allowBreak.value
-                                    + " "
-                                    + settings.allowPlace.value
-                                    + " "
-                                    + settings.allowWaterBucketFall.value;
-                        });
-        final String wanted = expected + " " + expected + " " + expected;
-        if (!values.equals(wanted)) {
-            throw new AssertionError(
-                    "Expected allowBreak, allowPlace and allowWaterBucketFall to be "
-                            + wanted
-                            + " "
-                            + when
-                            + ", but they are "
-                            + values);
-        }
-    }
-
     private void waitForTheWalk() {
         try {
             this.context.waitFor(
-                    client -> baritone().getCustomGoalProcess().isActive(),
+                    client -> client.player.input instanceof BedWalker,
                     AutoSleeper.RETRY_INTERVAL_TICKS * 2);
         } catch (AssertionError e) {
             throw new AssertionError("Expected the mod to start walking to the bed.");
-        }
-    }
-
-    /** What the chat screen sends, where Baritone looks for its {@code #} commands. */
-    private void playerCommand(final String message) {
-        this.context.runOnClient(client -> client.player.connection.sendChat(message));
-        this.context.waitTicks(2);
-    }
-
-    private String settingsFile() {
-        final Path file =
-                this.context.computeOnClient(
-                        client ->
-                                client.gameDirectory
-                                        .toPath()
-                                        .resolve("baritone")
-                                        .resolve("settings.txt"));
-        try {
-            return Files.readString(file);
-        } catch (IOException e) {
-            throw new AssertionError("Could not read " + file + ": " + e);
-        }
-    }
-
-    private void assertSettingsFile(final String expected, final String when) {
-        final String actual = this.settingsFile();
-        assertNoForcedValues(actual, when);
-        if (!actual.equals(expected)) {
-            throw new AssertionError(
-                    "Expected baritone/settings.txt "
-                            + when
-                            + " to read\n"
-                            + expected
-                            + "but it reads\n"
-                            + actual);
-        }
-    }
-
-    /** The values the mod sets: the player's defaults are the opposite. */
-    private static void assertNoForcedValues(final String file, final String when) {
-        final List<String> forced =
-                file.lines()
-                        .filter(
-                                line ->
-                                        List.of(
-                                                        "allowBreak false",
-                                                        "allowPlace false",
-                                                        "allowWaterBucketFall false",
-                                                        "chatControl false")
-                                                .contains(line))
-                        .toList();
-        if (!forced.isEmpty()) {
-            throw new AssertionError(
-                    "Expected none of the mod's values in baritone/settings.txt "
-                            + when
-                            + ", but it has "
-                            + forced);
         }
     }
 
@@ -1761,10 +1436,6 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
 
     private void command(final String command) {
         this.server.runCommand(command);
-    }
-
-    private static IBaritone baritone() {
-        return BaritoneAPI.getProvider().getPrimaryBaritone();
     }
 
     private static BlockPos bedHead(final Level level, final BlockPos bed) {

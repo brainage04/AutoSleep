@@ -1,0 +1,357 @@
+package io.github.brainage04.autosleep;
+
+import static io.github.brainage04.autosleep.ClientGameTestRecordingHud.step;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The walk to a bed over terrain: each course is a narrow strip in the air with one obstacle on it,
+ * so a wrong step falls, burns or never arrives.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class TerrainClientGameTest implements FabricClientGameTest {
+    /** The player's feet at the start; every course runs south from here. */
+    private static final BlockPos START = new BlockPos(3000, 100, 0);
+
+    private static final int BED_Z = 12;
+    private static final int CLEAR_RADIUS = 26;
+    private static final int CLEAR_DOWN = 9;
+    private static final int CLEAR_UP = 9;
+    private static final int SLEEP_TIMEOUT_TICKS = 400;
+    private static final int GIVE_UP_WATCH_TICKS = 100;
+    private static final int LOAD_TIMEOUT_TICKS = 600;
+
+    private static final BlockState STONE = Blocks.STONE.defaultBlockState();
+    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+
+    private final List<String> failures = new ArrayList<>();
+    private final List<TranslatableContents> modMessages = new CopyOnWriteArrayList<>();
+    private ClientGameTestContext context;
+    private TestServerContext server;
+
+    // Read and written on the client thread only.
+    private float lowestHealth;
+    private boolean burned;
+
+    /** Sets blocks at positions relative to {@link #START}. */
+    private record Course(ServerLevel level) {
+        void fill(
+                final int x1,
+                final int y1,
+                final int z1,
+                final int x2,
+                final int y2,
+                final int z2,
+                final BlockState state) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(START.offset(x1, y1, z1), START.offset(x2, y2, z2))) {
+                this.level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            }
+        }
+
+        void set(final int x, final int y, final int z, final BlockState state) {
+            this.fill(x, y, z, x, y, z, state);
+        }
+
+        /** Three blocks wide; {@code y} is where feet go. */
+        void floor(final int y, final int fromZ, final int toZ) {
+            this.fill(-1, y - 1, fromZ, 1, y - 1, toZ, STONE);
+        }
+
+        void door(final int x, final int z, final BlockState door) {
+            this.set(x, 0, z, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+            this.set(x, 1, z, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        }
+    }
+
+    private interface Build {
+        void on(Course course);
+    }
+
+    @Override
+    public void runTest(final ClientGameTestContext context) {
+        this.context = context;
+        ClientReceiveMessageEvents.GAME.register(
+                (message, overlay) -> {
+                    if (message.getContents() instanceof TranslatableContents translatable
+                            && translatable.getKey().startsWith(AutoSleep.MOD_ID + ".")) {
+                        this.modMessages.add(translatable);
+                    }
+                });
+        ClientTickEvents.END_CLIENT_TICK.register(this::watch);
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            this.server = singleplayer.getServer();
+            this.server.runOnServer(
+                    minecraftServer -> {
+                        minecraftServer.setDifficulty(Difficulty.PEACEFUL, true);
+                        final GameRules rules = minecraftServer.overworld().getGameRules();
+                        rules.set(GameRules.ADVANCE_TIME, false, minecraftServer);
+                        rules.set(GameRules.ADVANCE_WEATHER, false, minecraftServer);
+                    });
+            this.server.runCommand("gamemode survival @a");
+            this.reaches("stairs", "a flight of stairs up to the bed", 3, this::stairs);
+            this.reaches("ladder-up", "a ladder up to the bed", 4, this::ladderUp);
+            this.reaches("ladder-down", "a ladder down to the bed", -5, this::ladderDown);
+            this.reaches("door", "a closed door", 0, this::door);
+            this.reaches("open-door-across", "an open door across the way", 0, this::openDoor);
+            this.reaches("gate", "a closed fence gate", 0, this::gate);
+            this.reaches("fence", "a fence with a gap at the side", 0, this::fence);
+            this.reaches("one-block-step", "a step one block up and down", 0, this::oneBlockStep);
+            this.reaches("drop", "a drop of three blocks", -3, this::drop);
+            this.reaches("water", "a pool two blocks deep", 0, this::water);
+            this.reaches("lava", "a winding path one block wide in lava", 0, this::lava);
+            this.reaches("magma", "magma blocks on two thirds of the way", 0, this::magma);
+            this.givesUp("deep-drop", "a drop of three and a half blocks", -3, this::deepDrop);
+            this.givesUp("gap", "a gap of five blocks", 0, this::gap);
+        }
+        if (!this.failures.isEmpty()) {
+            throw new AssertionError(
+                    this.failures.size()
+                            + " terrain step(s) failed:\n  "
+                            + String.join("\n  ", this.failures));
+        }
+    }
+
+    private void stairs(final Course course) {
+        course.floor(0, -1, 2);
+        final BlockState stairs =
+                Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
+        for (int i = 0; i < 3; i++) {
+            course.fill(-1, i, 3 + i, 1, i, 3 + i, stairs);
+        }
+        course.floor(3, 6, BED_Z + 1);
+    }
+
+    private void ladderUp(final Course course) {
+        course.floor(0, -1, 4);
+        course.fill(-1, -1, 5, 1, 3, BED_Z + 1, STONE);
+        course.fill(0, 0, 4, 0, 3, 4, ladder());
+    }
+
+    private void ladderDown(final Course course) {
+        course.floor(0, -1, 5);
+        course.floor(-5, 3, BED_Z + 1);
+        course.fill(0, -5, 5, 0, -1, 5, STONE);
+        course.fill(0, -5, 4, 0, -1, 4, ladder());
+    }
+
+    private static BlockState ladder() {
+        return Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
+    }
+
+    private void door(final Course course) {
+        course.floor(0, -1, BED_Z + 1);
+        course.fill(-1, 0, 4, 1, 2, 4, STONE);
+        course.door(
+                0,
+                4,
+                Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH));
+    }
+
+    private void openDoor(final Course course) {
+        course.floor(0, -1, BED_Z + 1);
+        course.fill(-1, 0, 4, 1, 2, 4, STONE);
+        course.door(
+                0,
+                4,
+                Blocks.OAK_DOOR
+                        .defaultBlockState()
+                        .setValue(DoorBlock.FACING, Direction.EAST)
+                        .setValue(DoorBlock.OPEN, true));
+    }
+
+    private void gate(final Course course) {
+        course.floor(0, -1, BED_Z + 1);
+        course.fill(-1, 0, 4, 1, 0, 4, Blocks.OAK_FENCE.defaultBlockState());
+        course.set(0, 0, 4, Blocks.OAK_FENCE_GATE.defaultBlockState());
+    }
+
+    private void fence(final Course course) {
+        course.fill(-2, -1, -1, 2, -1, BED_Z + 1, STONE);
+        course.fill(-2, 0, 4, 1, 0, 4, Blocks.OAK_FENCE.defaultBlockState());
+    }
+
+    private void oneBlockStep(final Course course) {
+        course.floor(0, -1, BED_Z + 1);
+        course.fill(-1, 0, 4, 1, 0, 5, STONE);
+    }
+
+    private void drop(final Course course) {
+        course.floor(0, -1, 3);
+        course.floor(-3, 4, BED_Z + 1);
+    }
+
+    private void water(final Course course) {
+        course.fill(-2, -3, -1, 2, -1, BED_Z + 1, STONE);
+        course.fill(-1, -2, 3, 1, -1, 6, Blocks.WATER.defaultBlockState());
+        // Nowhere to walk around the pool.
+        course.fill(-2, 0, 3, -2, 2, 6, STONE);
+        course.fill(2, 0, 3, 2, 2, 6, STONE);
+    }
+
+    private void lava(final Course course) {
+        course.fill(-4, -2, -1, 7, -1, BED_Z + 1, STONE);
+        course.fill(-3, -1, 1, 6, -1, 9, Blocks.LAVA.defaultBlockState());
+        course.fill(0, -1, 1, 0, -1, 4, STONE);
+        course.fill(0, -1, 4, 3, -1, 4, STONE);
+        course.fill(3, -1, 4, 3, -1, 7, STONE);
+        course.fill(0, -1, 7, 3, -1, 7, STONE);
+        course.fill(0, -1, 7, 0, -1, 9, STONE);
+        // Only the winding path crosses.
+        course.fill(-4, 0, 1, -4, 2, 9, STONE);
+        course.fill(7, 0, 1, 7, 2, 9, STONE);
+    }
+
+    private void magma(final Course course) {
+        course.floor(0, -1, BED_Z + 1);
+        course.fill(-1, -1, 3, 0, -1, 6, Blocks.MAGMA_BLOCK.defaultBlockState());
+    }
+
+    private void deepDrop(final Course course) {
+        course.floor(0, -1, 3);
+        course.floor(-3, 9, BED_Z + 1);
+        course.fill(-1, -4, 4, 1, -4, 8, Blocks.STONE_SLAB.defaultBlockState());
+    }
+
+    private void gap(final Course course) {
+        course.floor(0, -1, 3);
+        course.floor(0, 9, BED_Z + 1);
+    }
+
+    private void reaches(
+            final String id, final String obstacle, final int bedY, final Build build) {
+        final BlockPos bed = this.prepare(bedY, build);
+        step(
+                "terrain-" + id,
+                "Midnight, the bed behind " + obstacle,
+                "Walks to the bed unhurt and sleeps");
+        this.server.runCommand("time set midnight");
+        final long start = this.gameTime();
+        try {
+            this.context.waitFor(client -> client.player.isSleeping(), SLEEP_TIMEOUT_TICKS);
+            System.out.println(
+                    "[TERRAIN] " + id + ": asleep after " + (this.gameTime() - start) + " ticks");
+        } catch (AssertionError e) {
+            this.fail(id, "not asleep in the bed at " + bed.toShortString());
+        }
+        this.assertUnhurt(id);
+    }
+
+    private void givesUp(
+            final String id, final String obstacle, final int bedY, final Build build) {
+        this.prepare(bedY, build);
+        step(
+                "terrain-" + id,
+                "Midnight, the bed behind " + obstacle,
+                "Stays where it is unhurt and says once that it found no way");
+        this.server.runCommand("time set midnight");
+        this.context.waitTicks(GIVE_UP_WATCH_TICKS);
+        final List<String> told =
+                this.modMessages.stream().map(TranslatableContents::getKey).toList();
+        if (!told.equals(List.of(AutoSleeper.BED_UNREACHABLE_MESSAGE))) {
+            this.fail(id, "the mod said " + told);
+        }
+        this.assertUnhurt(id);
+    }
+
+    /** Builds the course by day and puts the player at its start; returns the bed. */
+    private BlockPos prepare(final int bedY, final Build build) {
+        this.server.runCommand("time set day");
+        this.context.waitFor(
+                client -> !client.level.isDarkOutside() && !client.player.isSleeping(), 100);
+        final BlockPos bed = START.offset(0, bedY, BED_Z);
+        this.server.runOnServer(
+                minecraftServer -> {
+                    final Course course = new Course(minecraftServer.overworld());
+                    course.fill(
+                            -CLEAR_RADIUS,
+                            -CLEAR_DOWN,
+                            -CLEAR_RADIUS,
+                            CLEAR_RADIUS,
+                            CLEAR_UP,
+                            CLEAR_RADIUS,
+                            AIR);
+                    build.on(course);
+                    final BlockState state =
+                            Blocks.RED_BED
+                                    .defaultBlockState()
+                                    .setValue(BedBlock.FACING, Direction.SOUTH);
+                    course.set(0, bedY, BED_Z - 1, state.setValue(BedBlock.PART, BedPart.FOOT));
+                    course.set(0, bedY, BED_Z, state.setValue(BedBlock.PART, BedPart.HEAD));
+                });
+        final Vec3 feet = Vec3.atBottomCenterOf(START);
+        this.server.runCommand("tp @a " + feet.x + " " + feet.y + " " + feet.z + " 180 10");
+        this.server.runCommand("effect give @a minecraft:instant_health 1 10 true");
+        this.context.waitFor(
+                client ->
+                        client.player.position().distanceTo(feet) < 0.1D
+                                && client.level.getBlockState(bed).getBlock() instanceof BedBlock,
+                LOAD_TIMEOUT_TICKS);
+        this.context.waitTicks(AutoSleeper.TIME_SYNC_TICKS + 5);
+        this.modMessages.clear();
+        this.context.runOnClient(
+                client -> {
+                    this.lowestHealth = client.player.getHealth();
+                    this.burned = false;
+                });
+        return bed;
+    }
+
+    private void watch(final Minecraft client) {
+        if (client.player != null) {
+            this.lowestHealth = Math.min(this.lowestHealth, client.player.getHealth());
+            this.burned |= client.player.isOnFire();
+        }
+    }
+
+    private long gameTime() {
+        return this.context.computeOnClient(client -> client.level.getGameTime());
+    }
+
+    private void assertUnhurt(final String id) {
+        final float lowest = this.context.computeOnClient(client -> this.lowestHealth);
+        final boolean onFire = this.context.computeOnClient(client -> this.burned);
+        final float full = this.context.computeOnClient(client -> client.player.getMaxHealth());
+        if (lowest < full || onFire) {
+            this.fail(id, "hurt: health down to " + lowest + (onFire ? ", on fire" : ""));
+        }
+    }
+
+    private void fail(final String id, final String what) {
+        final Vec3 at = this.context.computeOnClient(client -> client.player.position());
+        final String failure =
+                id
+                        + ": "
+                        + what
+                        + "; the player is at "
+                        + at.subtract(Vec3.atLowerCornerOf(START))
+                        + " from the start";
+        this.failures.add(failure);
+        System.out.println("[TERRAIN] FAILED " + failure);
+    }
+}

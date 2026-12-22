@@ -2,7 +2,6 @@ package io.github.brainage04.autosleep;
 
 import static io.github.brainage04.autosleep.ClientGameTestRecordingHud.step;
 
-import baritone.api.BaritoneAPI;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -315,7 +314,8 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     }
 
     private void assertWalksAtOnce() {
-        final int ticksToWalk = this.context.waitFor(client -> this.hasBaritoneGoal(), 20);
+        final int ticksToWalk =
+                this.context.waitFor(client -> client.player.input instanceof BedWalker, 20);
         if (ticksToWalk > TICKS_TO_ACT) {
             throw new AssertionError(
                     "Expected the walk to start within "
@@ -376,10 +376,6 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                 "tp @a " + x + " " + this.y + " " + z + " " + yaw + " " + LOOK_DOWN_AT_THE_FLOOR);
         this.context.waitFor(
                 client -> Math.abs(Mth.wrapDegrees(client.player.getYRot() - yaw)) < 1.0F, 40);
-    }
-
-    private boolean hasBaritoneGoal() {
-        return BaritoneAPI.getProvider().getPrimaryBaritone().getCustomGoalProcess().isActive();
     }
 
     /**

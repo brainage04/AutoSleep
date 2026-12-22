@@ -2,7 +2,6 @@ package io.github.brainage04.autosleep;
 
 import static io.github.brainage04.autosleep.ClientGameTestRecordingHud.step;
 
-import baritone.api.BaritoneAPI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -310,7 +309,6 @@ public class BedRuleClientGameTest implements FabricClientGameTest {
         final Vec3 besideOtherBed = Vec3.atBottomCenterOf(OTHER_BED_HEAD.east());
         this.context.waitFor(
                 client -> client.player.position().distanceTo(besideOtherBed) < 1.0D, 100);
-        this.cancelWalk();
         this.expectBedLeftAlone(id, server, ALLOWED_BEDS, OTHER_BED_HEAD);
     }
 
@@ -339,7 +337,6 @@ public class BedRuleClientGameTest implements FabricClientGameTest {
                         client.level.dimension() == EXPLODING_BEDS
                                 && client.player.position().distanceTo(BESIDE_BED) < 1.0D,
                 200);
-        this.cancelWalk();
         this.expectBedLeftAlone(id, server, EXPLODING_BEDS, BED_HEAD);
     }
 
@@ -360,7 +357,6 @@ public class BedRuleClientGameTest implements FabricClientGameTest {
         this.serverBedUses.set(0);
         teleport(server, ALLOWED_BEDS, PLAYER.getX() + 0.5D, GROUND_Y, PLAYER.getZ() + 0.5D, 0.0F);
         this.context.waitFor(client -> client.player.getY() < GROUND_Y + 1, 100);
-        this.cancelWalk();
         this.context.waitTicks(OUT_OF_RANGE_TICKS);
         server.runCommand(
                 "execute in "
@@ -452,15 +448,6 @@ public class BedRuleClientGameTest implements FabricClientGameTest {
                     id + ": expected the mod to start walking to the bed (" + e.getMessage() + ")");
             return false;
         }
-    }
-
-    private void cancelWalk() {
-        this.context.runOnClient(
-                client ->
-                        BaritoneAPI.getProvider()
-                                .getPrimaryBaritone()
-                                .getPathingBehavior()
-                                .cancelEverything());
     }
 
     private void expectBedLeftAlone(
