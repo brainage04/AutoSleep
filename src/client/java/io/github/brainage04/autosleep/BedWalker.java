@@ -6,6 +6,7 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -145,22 +146,21 @@ final class BedWalker extends ClientInput {
         this.playersInput = null;
     }
 
-    /** Whether the ground the path was found on is still there. */
     private static boolean holds(final LocalPlayer player, final Node node) {
-        if (isHanging(node)) {
-            return true;
-        }
         final BlockPos pos = node.asBlockPos();
         final BlockPos ground = pos.below();
+        if (node.type == PathType.WATER) {
+            return player.level().getFluidState(pos).is(FluidTags.WATER);
+        }
+        if (node.type == PathType.OPEN) {
+            return player.level().getBlockState(pos).getBlock() instanceof LadderBlock
+                    || player.level().getBlockState(ground).getBlock() instanceof LadderBlock;
+        }
         return player.level().getFluidState(pos).isEmpty()
                 && !player.level()
                         .getBlockState(ground)
                         .getCollisionShape(player.level(), ground)
                         .isEmpty();
-    }
-
-    private static boolean isHanging(final Node node) {
-        return node.type == PathType.OPEN || node.type == PathType.WATER;
     }
 
     private static boolean reached(final LocalPlayer player, final Path path) {
@@ -186,8 +186,9 @@ final class BedWalker extends ClientInput {
 
     private static Vec3 wayTo(final LocalPlayer player, final Node node) {
         final BlockPos pos = node.asBlockPos();
+        final boolean hanging = node.type == PathType.OPEN || node.type == PathType.WATER;
         final double floor =
-                isHanging(node) ? node.y : WalkNodeEvaluator.getFloorLevel(player.level(), pos);
+                hanging ? node.y : WalkNodeEvaluator.getFloorLevel(player.level(), pos);
         return Vec3.upFromBottomCenterOf(pos, floor - node.y).subtract(player.position());
     }
 

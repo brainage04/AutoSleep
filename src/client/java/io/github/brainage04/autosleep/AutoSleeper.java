@@ -420,8 +420,7 @@ public final class AutoSleeper {
         if (this.walk == null && movementKeyDown(minecraft.options)) {
             return;
         }
-        final boolean found = this.walker.findPath(player, target);
-        if (newWalk && !found) {
+        if (!this.walker.findPath(player, target)) {
             this.stopWalking();
             this.fail(player, bed, TRIES_PER_BED, BED_UNREACHABLE_MESSAGE);
             this.cooldownTicks = 0;

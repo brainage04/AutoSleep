@@ -110,7 +110,7 @@ Each of those steps starts its night from a day, because a player woken at night
 |59|`terrain-deep-drop`|a drop of three and a half blocks, which hurts|stays, tells the player once|
 |60|`terrain-gate-over-a-drop`|a closed fence gate over a drop|stays, tells the player once|
 |61|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
-|62|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole|
+|62|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
 |63|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell

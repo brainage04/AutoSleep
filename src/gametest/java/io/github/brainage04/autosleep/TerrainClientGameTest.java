@@ -286,7 +286,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         step(
                 "terrain-" + id,
                 "Midnight; during the walk the floor ahead of the player goes",
-                "Stops before the hole, unhurt");
+                "Stops before the hole, unhurt, and says once that it found no way");
         final int failuresBefore = this.failures.size();
         this.server.runCommand("time set midnight");
         this.context.waitFor(
@@ -299,8 +299,17 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         if (y < START.getY()) {
             this.fail(id, "fell");
         }
+        this.assertToldNoWay(id);
         this.assertUnhurt(id);
         this.reportPass(id, failuresBefore);
+    }
+
+    private void assertToldNoWay(final String id) {
+        final List<String> told =
+                this.modMessages.stream().map(TranslatableContents::getKey).toList();
+        if (!told.equals(List.of(AutoSleeper.BED_UNREACHABLE_MESSAGE))) {
+            this.fail(id, "the mod said " + told);
+        }
     }
 
     private void reportPass(final String id, final int failuresBefore) {
@@ -319,11 +328,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         final int failuresBefore = this.failures.size();
         this.server.runCommand("time set midnight");
         this.context.waitTicks(GIVE_UP_WATCH_TICKS);
-        final List<String> told =
-                this.modMessages.stream().map(TranslatableContents::getKey).toList();
-        if (!told.equals(List.of(AutoSleeper.BED_UNREACHABLE_MESSAGE))) {
-            this.fail(id, "the mod said " + told);
-        }
+        this.assertToldNoWay(id);
         this.assertUnhurt(id);
         this.reportPass(id, failuresBefore);
     }
