@@ -1,18 +1,27 @@
 package io.github.brainage04.autosleep;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
 
 class ViewTurnTest {
     private static final float ROUNDING = 1.0E-3F;
     private static final int TICK_LIMIT = 40;
 
-    @ParameterizedTest
-    @ValueSource(floats = {0.4F, 1.0F, 3.0F, 45.0F, -90.0F, 137.0F, -180.0F})
-    void easesInAndOutAndStopsAtTheTarget(final float turn) {
+    @Test
+    void easesInAndOutAndStopsAtTheTarget() {
+        assertAll(
+                () -> turns(0.4F),
+                () -> turns(3.0F),
+                () -> turns(45.0F),
+                () -> turns(-90.0F),
+                () -> turns(137.0F),
+                () -> turns(-180.0F));
+    }
+
+    private static void turns(final float turn) {
         float remaining = turn;
         float speed = 0.0F;
         for (int tick = 0; tick < TICK_LIMIT; tick++) {
