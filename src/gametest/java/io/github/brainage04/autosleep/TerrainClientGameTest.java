@@ -55,6 +55,9 @@ public class TerrainClientGameTest implements FabricClientGameTest {
 
     private static final float FACING_DEGREES = 20.0F;
 
+    /** A slide this short ends on the block the player stands on. */
+    private static final double STANDING = 0.2D;
+
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final BlockState PACKED_ICE = Blocks.PACKED_ICE.defaultBlockState();
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -71,6 +74,8 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     private float lastPitch;
     private float largestTurn;
     private boolean facedTheBed;
+    private boolean walked;
+    private double slideAtTheEnd;
     private volatile boolean turnedBetweenTicks;
 
     /** Sets blocks at positions relative to {@link #START}. */
@@ -156,14 +161,18 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.givesUp("low-safe-fall", "a drop that hurts this player", -3, this::drop);
             this.server.runCommand("attribute @p minecraft:safe_fall_distance base reset");
             this.walkOnto("broken-bridge", course -> bridge(course, STONE), 2);
-            this.stopsBeforeAHole("broken-bridge", 5);
+            this.stopsBeforeAHole("broken-bridge", 5, this.failures.size());
             this.reaches("ice", "a winding path of ice over a deep drop", 0, this::ice);
             this.walkOnto("broken-ice-bridge", course -> bridge(course, PACKED_ICE), 2);
-            this.stopsBeforeAHole("broken-ice-bridge", 3);
+            this.stopsBeforeAHole("broken-ice-bridge", 3, this.failures.size());
+            // Far enough ahead that the next search finds the way gone, not the next step.
+            this.walkOnto("broken-ice-bridge-ahead", course -> bridge(course, PACKED_ICE), 2);
+            this.stopsBeforeAHole("broken-ice-bridge-ahead", 8, this.failures.size());
             this.server.runCommand("effect give @p minecraft:speed infinite 1");
             this.walkOnto("broken-ice-bridge-fast", this::stoneThenIce, 4);
+            final int failuresBefore = this.failures.size();
             this.assertWouldSlideInto("broken-ice-bridge-fast", 5);
-            this.stopsBeforeAHole("broken-ice-bridge-fast", 5);
+            this.stopsBeforeAHole("broken-ice-bridge-fast", 5, failuresBefore);
             this.server.runCommand("effect clear @p minecraft:speed");
             this.givesUp("gap", "a gap of five blocks", 0, this::gap);
         }
@@ -349,8 +358,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                 client -> client.player.getZ() > START.getZ() + walkedZ, SLEEP_TIMEOUT_TICKS);
     }
 
-    private void stopsBeforeAHole(final String id, final int holeZ) {
-        final int failuresBefore = this.failures.size();
+    private void stopsBeforeAHole(final String id, final int holeZ, final int failuresBefore) {
         this.server.runOnServer(
                 minecraftServer ->
                         new Course(minecraftServer.overworld()).fill(-1, -1, holeZ, 1, -1, 9, AIR));
@@ -359,19 +367,25 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         if (y < START.getY()) {
             this.fail(id, "fell");
         }
+        final double slide = this.context.computeOnClient(client -> this.slideAtTheEnd);
+        if (slide > STANDING) {
+            this.fail(id, "the walk ended with the player still sliding for " + slide);
+        }
         this.assertToldNoWay(id);
         this.assertUnhurt(id);
         this.reportPass(id, failuresBefore);
+    }
+
+    private static double slideOnIce(final LocalPlayer player) {
+        return player.getDeltaMovement().horizontalDistance()
+                / (1.0D - Blocks.PACKED_ICE.getFriction() * 0.91D);
     }
 
     /** Without braking the player's speed on the ice carries it over the edge of the hole. */
     private void assertWouldSlideInto(final String id, final int holeZ) {
         final double rest =
                 this.context.computeOnClient(
-                        client ->
-                                client.player.getZ()
-                                        + client.player.getDeltaMovement().z
-                                                / (1.0D - Blocks.PACKED_ICE.getFriction() * 0.91D));
+                        client -> client.player.getZ() + slideOnIce(client.player));
         final double overTheEdge =
                 START.getZ() + holeZ + EntityType.PLAYER.getDimensions().width() / 2.0D;
         if (rest < overTheEdge) {
@@ -467,7 +481,16 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     private void watchView(final LocalPlayer player) {
         final float yaw = player.getYRot();
         final float pitch = player.getXRot();
-        if (player.input instanceof BedWalker) {
+        final boolean walks = player.input instanceof BedWalker;
+        if (this.walked && !walks) {
+            final boolean onIce =
+                    player.level()
+                            .getBlockState(player.getBlockPosBelowThatAffectsMyMovement())
+                            .is(Blocks.PACKED_ICE);
+            this.slideAtTheEnd = onIce ? slideOnIce(player) : 0.0D;
+        }
+        this.walked = walks;
+        if (walks) {
             this.largestTurn =
                     Math.max(
                             this.largestTurn,
