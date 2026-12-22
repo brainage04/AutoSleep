@@ -2,6 +2,8 @@
 set -uo pipefail
 
 : "${AUTOSLEEP_RECORDINGS:?set AUTOSLEEP_RECORDINGS to the folder for the video and sidecar}"
+: "${AUTOSLEEP_CONVENTIONS:?set AUTOSLEEP_CONVENTIONS to a MinecraftModConventions checkout, for its stopwatch}"
+conventions=$(realpath "$AUTOSLEEP_CONVENTIONS")
 recordings=$(realpath "$AUTOSLEEP_RECORDINGS")
 tag=${1:?usage: finalize-recording.sh OUT_TAG JOB_PEAK_MEMORY}
 peak=${2:?usage: finalize-recording.sh OUT_TAG JOB_PEAK_MEMORY}
@@ -10,7 +12,7 @@ video="$recordings/autosleep-$(date +%Y%m%d)-$tag.mp4"
 cd build/recording || exit 1
 
 python3 ../../scripts/trim-scenarios.py --raw raw.mp4 --log recorder-lines.txt --start ffmpeg-start \
-	--audio --audio-file raw-audio.wav --out "$video" | tee "trim-$tag.txt" || exit 1
+	--audio --audio-file raw-audio.wav --conventions "$conventions" --out "$video" | tee "trim-$tag.txt" || exit 1
 sed -n '/^{/,$p' "trim-$tag.txt" > "segments-$tag.json"
 
 renderer=$(sed -n 's/.* - OpenGL: //p' recorder-lines.txt | head -1)

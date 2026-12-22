@@ -14,6 +14,9 @@ public final class DayNightCycleHud {
     private static final Identifier HUD_ID =
             Identifier.fromNamespaceAndPath(AutoSleep.MOD_ID, "gametest_day_night_cycle");
     private static final int SCREEN_MARGIN = 5;
+
+    /** Below the stopwatch that trim-scenarios.py draws at the top left, 16 high. */
+    private static final int PANEL_TOP = SCREEN_MARGIN + 16 + SCREEN_MARGIN;
     private static final int PANEL_PADDING = 4;
     private static final int LINE_GAP = 2;
     private static final int BACKGROUND_COLOR = 0xA0000000;
@@ -63,12 +66,12 @@ public final class DayNightCycleHud {
         final int panelHeight = lines.size() * lineHeight + PANEL_PADDING * 2 - LINE_GAP;
         graphics.fill(
                 SCREEN_MARGIN,
-                SCREEN_MARGIN,
+                PANEL_TOP,
                 SCREEN_MARGIN + width + PANEL_PADDING * 2,
-                SCREEN_MARGIN + panelHeight,
+                PANEL_TOP + panelHeight,
                 BACKGROUND_COLOR);
 
-        int textY = SCREEN_MARGIN + PANEL_PADDING;
+        int textY = PANEL_TOP + PANEL_PADDING;
         for (Line line : lines) {
             graphics.drawString(
                     font, line.text(), SCREEN_MARGIN + PANEL_PADDING, textY, line.color(), true);

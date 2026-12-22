@@ -21,6 +21,8 @@ import json
 import re
 import subprocess
 import sys
+from fractions import Fraction
+from pathlib import Path
 
 MARKER = re.compile(r"\[CLIENT_GAMETEST_RECORDER\] (\d{13}) (.*)$")
 LEAD = 0.10
@@ -55,9 +57,9 @@ SEGMENTS = [
     Segment("5. house", ("Asleep in the green bed",), 0.9,
             "Day, a green bed up the stairs and behind a door: nothing happens. Night falls: it climbs the stairs, opens"
             " the door and sleeps."),
-    Segment("6. you-first", ("Awake for",), 0.0,
+    Segment("6. you-first", ("Awake for",), -2.5,
             "Night falls and it starts to walk. You press a movement key: it stops and leaves you up tonight."),
-    Segment("7. stay-up", ("Awake for",), 0.0,
+    Segment("7. stay-up", ("Awake for",), -2.5,
             "Night falls and it puts you to bed. You leave the bed: it leaves you up until tomorrow."),
     Segment("8. thunderstorm", ("Asleep in the red bed",), 0.9,
             "Day and clear: nothing happens. A thunderstorm comes: it walks to the bed and sleeps."),
@@ -140,6 +142,8 @@ def main() -> None:
     parser.add_argument("--audio", action="store_true", help="cut the game sound along with the video")
     parser.add_argument("--audio-file", default="raw-audio.wav",
                         help="the game sound recorded beside the raw video, as 32-bit float")
+    parser.add_argument("--conventions", required=True,
+                        help="a MinecraftModConventions checkout, whose scripts/film_clock.py draws the stopwatch")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -184,7 +188,16 @@ def main() -> None:
     if args.audio:
         inputs += ["-i", args.audio_file]
         audio_input = 1
-    command = ["ffmpeg", "-y", "-loglevel", "error"] + inputs
+    sys.path.insert(0, str(Path(args.conventions) / "scripts"))
+    from film_clock import CLOCK_MARGIN, clock_picture, clock_scale, clock_text, video_height_and_rate
+    height, rate = video_height_and_rate(Path(args.raw))
+    scale = clock_scale(height)
+    clock_width, clock_height, _ = clock_picture(clock_text(Fraction(0)), scale)
+    margin = CLOCK_MARGIN * scale
+    clock_input = 2 if args.audio else 1
+    clock = f"[film][{clock_input}:v]overlay={margin}:{margin}:eof_action=repeat[v]"
+    command = ["ffmpeg", "-y", "-loglevel", "error"] + inputs + [
+        "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{clock_width}x{clock_height}", "-r", str(rate), "-i", "-"]
     graph, joined = build_graph(cuts, audio_input)
     if args.audio:
         measured = measure_loudness(inputs, graph, joined, len(cuts))
@@ -195,14 +208,20 @@ def main() -> None:
         gain = min(LOUDNESS_TARGET - input_i, TRUE_PEAK_CEILING - input_tp)
         print(f"measured loudness {input_i} LUFS, true peak {input_tp} dBFS: gain {gain:+.2f} dB, giving"
               f" {input_i + gain:.1f} LUFS and a true peak of {input_tp + gain:.1f} dBFS")
-        filters = f"{graph};{joined}concat=n={len(cuts)}:v=1:a=1[v][plain];[plain]volume={gain:.2f}dB[aout]"
+        filters = f"{graph};{joined}concat=n={len(cuts)}:v=1:a=1[film][plain];{clock};[plain]volume={gain:.2f}dB[aout]"
         command += ["-filter_complex", filters, "-map", "[v]", "-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]
     else:
-        filters = f"{graph};{joined}concat=n={len(cuts)}:v=1:a=0[v]"
+        filters = f"{graph};{joined}concat=n={len(cuts)}:v=1:a=0[film];{clock}"
         command += ["-filter_complex", filters, "-map", "[v]"]
     command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", args.out]
-    subprocess.run(command, check=True)
+    frames = round(sum(end - start for _, start, end, _, _ in cuts) * rate)
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
+        for frame in range(frames):
+            encoder.stdin.write(clock_picture(clock_text(frame / rate), scale)[2])
+        encoder.stdin.close()
+        if encoder.wait() != 0:
+            sys.exit(f"ffmpeg could not join the clips: exit {encoder.returncode}")
 
     segments = []
     for segment, (step_id, start, end, begin_text, _) in zip(SEGMENTS, cuts):
