@@ -12,10 +12,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
@@ -46,6 +48,11 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     private static final int GIVE_UP_WATCH_TICKS = 100;
     private static final int LOAD_TIMEOUT_TICKS = 600;
 
+    /** A vanilla mob's head speed, 10 degrees (1.21.11 Mob.java:731), and float rounding. */
+    private static final float MAX_TURN_PER_TICK = 10.01F;
+
+    private static final float FACING_DEGREES = 20.0F;
+
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
@@ -57,6 +64,10 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     // Read and written on the client thread only.
     private float lowestHealth;
     private boolean burned;
+    private float lastYaw;
+    private float lastPitch;
+    private float largestTurn;
+    private boolean facedTheBed;
 
     /** Sets blocks at positions relative to {@link #START}. */
     private record Course(ServerLevel level) {
@@ -272,10 +283,13 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                             + id
                             + ": asleep after "
                             + (this.gameTime() - start)
-                            + " ticks");
+                            + " ticks, the view turned at most "
+                            + this.context.computeOnClient(client -> this.largestTurn)
+                            + " degrees in a tick");
         } catch (AssertionError e) {
             this.fail(id, "not asleep in the bed at " + bed.toShortString());
         }
+        this.assertSmoothView(id);
         this.assertUnhurt(id);
         this.reportPass(id, failuresBefore);
     }
@@ -372,6 +386,10 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                 client -> {
                     this.lowestHealth = client.player.getHealth();
                     this.burned = false;
+                    this.lastYaw = client.player.getYRot();
+                    this.lastPitch = client.player.getXRot();
+                    this.largestTurn = 0.0F;
+                    this.facedTheBed = false;
                 });
         return bed;
     }
@@ -380,6 +398,35 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         if (client.player != null) {
             this.lowestHealth = Math.min(this.lowestHealth, client.player.getHealth());
             this.burned |= client.player.isOnFire();
+            this.watchView(client.player);
+        }
+    }
+
+    /** Only during the walk: the last look at the bed is one turn, as the README says. */
+    private void watchView(final LocalPlayer player) {
+        final float yaw = player.getYRot();
+        final float pitch = player.getXRot();
+        if (player.input instanceof BedWalker) {
+            this.largestTurn =
+                    Math.max(
+                            this.largestTurn,
+                            Math.max(
+                                    Mth.degreesDifferenceAbs(this.lastYaw, yaw),
+                                    Math.abs(pitch - this.lastPitch)));
+            // Every course runs south, yaw 0, and starts with the view to the north.
+            this.facedTheBed |= Math.abs(Mth.wrapDegrees(yaw)) < FACING_DEGREES;
+        }
+        this.lastYaw = yaw;
+        this.lastPitch = pitch;
+    }
+
+    private void assertSmoothView(final String id) {
+        final float turn = this.context.computeOnClient(client -> this.largestTurn);
+        if (turn > MAX_TURN_PER_TICK) {
+            this.fail(id, "the view turned " + turn + " degrees in one tick");
+        }
+        if (!this.context.computeOnClient(client -> this.facedTheBed)) {
+            this.fail(id, "the view never turned to the way");
         }
     }
 
