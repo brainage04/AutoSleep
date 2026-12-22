@@ -120,7 +120,11 @@ final class BedWalker extends ClientInput {
             this.lost = true;
             return this.brake(player);
         }
-        final Vec3 push = way.subtract(slide(player)).horizontal();
+        final Vec3 slide = slide(player);
+        final Vec3 push =
+                (slide.equals(Vec3.ZERO) ? way : wayTo(player, endOfTheStraight(this.path)))
+                        .subtract(slide)
+                        .horizontal();
         final boolean walk = push.length() > NODE_CENTRED;
         final boolean stepUp = way.y > player.maxUpStep();
         final boolean careful =
@@ -145,6 +149,21 @@ final class BedWalker extends ClientInput {
         }
         this.lookAhead(player, this.path);
         return true;
+    }
+
+    /** The last node before the path turns: on ice the player may slide that far. */
+    private static Node endOfTheStraight(final Path path) {
+        int end = path.getNextNodeIndex();
+        while (end > 0
+                && end + 1 < path.getNodeCount()
+                && step(path, end).equals(step(path, end + 1))) {
+            end++;
+        }
+        return path.getNode(end);
+    }
+
+    private static BlockPos step(final Path path, final int index) {
+        return path.getNodePos(index).subtract(path.getNodePos(index - 1));
     }
 
     /** Off the path the ground ahead may be gone: stops first. False: the player stands. */
