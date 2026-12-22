@@ -113,7 +113,7 @@ Each of those steps starts its night from a day, because a player woken at night
 |62|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
 |63|`terrain-ice`|a winding path of packed ice, one block wide, over a deep drop|sleeps|
 |64|`terrain-broken-ice-bridge`|a floor of packed ice that goes during the walk|stops before the hole, tells the player once|
-|65|`terrain-broken-ice-bridge-fast`|the same farther ahead, the player with Speed II|stops before the hole, tells the player once|
+|65|`terrain-broken-ice-bridge-fast`|a bridge from stone onto packed ice that goes as the player, with Speed II, comes onto the ice fast enough to slide into the hole|stops before the hole, tells the player once|
 |66|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell

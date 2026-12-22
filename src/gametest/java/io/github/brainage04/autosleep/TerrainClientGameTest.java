@@ -20,6 +20,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -154,11 +155,15 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.server.runCommand("attribute @p minecraft:safe_fall_distance base set 2");
             this.givesUp("low-safe-fall", "a drop that hurts this player", -3, this::drop);
             this.server.runCommand("attribute @p minecraft:safe_fall_distance base reset");
-            this.stopsAtABrokenBridge("broken-bridge", STONE, 5);
+            this.walkOnto("broken-bridge", course -> bridge(course, STONE), 2);
+            this.stopsBeforeAHole("broken-bridge", 5);
             this.reaches("ice", "a winding path of ice over a deep drop", 0, this::ice);
-            this.stopsAtABrokenBridge("broken-ice-bridge", PACKED_ICE, 3);
+            this.walkOnto("broken-ice-bridge", course -> bridge(course, PACKED_ICE), 2);
+            this.stopsBeforeAHole("broken-ice-bridge", 3);
             this.server.runCommand("effect give @p minecraft:speed infinite 1");
-            this.stopsAtABrokenBridge("broken-ice-bridge-fast", PACKED_ICE, 5);
+            this.walkOnto("broken-ice-bridge-fast", this::stoneThenIce, 4);
+            this.assertWouldSlideInto("broken-ice-bridge-fast", 5);
+            this.stopsBeforeAHole("broken-ice-bridge-fast", 5);
             this.server.runCommand("effect clear @p minecraft:speed");
             this.givesUp("gap", "a gap of five blocks", 0, this::gap);
         }
@@ -324,16 +329,28 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         this.reportPass(id, failuresBefore);
     }
 
-    private void stopsAtABrokenBridge(final String id, final BlockState floor, final int holeZ) {
-        this.prepare(0, course -> course.fill(-1, -1, -1, 1, -1, BED_Z + 1, floor));
+    private static void bridge(final Course course, final BlockState floor) {
+        course.fill(-1, -1, -1, 1, -1, BED_Z + 1, floor);
+    }
+
+    private void stoneThenIce(final Course course) {
+        bridge(course, PACKED_ICE);
+        course.floor(0, -1, 3);
+    }
+
+    private void walkOnto(final String id, final IBuild build, final int walkedZ) {
+        this.prepare(0, build);
         step(
                 "terrain-" + id,
                 "Midnight; during the walk the floor ahead of the player goes",
                 "Stops before the hole, unhurt, and says once that it found no way");
-        final int failuresBefore = this.failures.size();
         this.server.runCommand("time set midnight");
         this.context.waitFor(
-                client -> client.player.getZ() > START.getZ() + 2.0D, SLEEP_TIMEOUT_TICKS);
+                client -> client.player.getZ() > START.getZ() + walkedZ, SLEEP_TIMEOUT_TICKS);
+    }
+
+    private void stopsBeforeAHole(final String id, final int holeZ) {
+        final int failuresBefore = this.failures.size();
         this.server.runOnServer(
                 minecraftServer ->
                         new Course(minecraftServer.overworld()).fill(-1, -1, holeZ, 1, -1, 9, AIR));
@@ -345,6 +362,21 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         this.assertToldNoWay(id);
         this.assertUnhurt(id);
         this.reportPass(id, failuresBefore);
+    }
+
+    /** Without braking the player's speed on the ice carries it over the edge of the hole. */
+    private void assertWouldSlideInto(final String id, final int holeZ) {
+        final double rest =
+                this.context.computeOnClient(
+                        client ->
+                                client.player.getZ()
+                                        + client.player.getDeltaMovement().z
+                                                / (1.0D - Blocks.PACKED_ICE.getFriction() * 0.91D));
+        final double overTheEdge =
+                START.getZ() + holeZ + EntityType.PLAYER.getDimensions().width() / 2.0D;
+        if (rest < overTheEdge) {
+            this.fail(id, "too slow to test the braking: slides only to " + rest);
+        }
     }
 
     private void assertToldNoWay(final String id) {
