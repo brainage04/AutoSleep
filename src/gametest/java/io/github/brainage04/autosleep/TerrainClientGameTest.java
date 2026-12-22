@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -68,6 +69,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     private float lastPitch;
     private float largestTurn;
     private boolean facedTheBed;
+    private volatile boolean turnedBetweenTicks;
 
     /** Sets blocks at positions relative to {@link #START}. */
     private record Course(ServerLevel level) {
@@ -115,6 +117,15 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                     }
                 });
         ClientTickEvents.END_CLIENT_TICK.register(this::watch);
+        // After the mod's own listener: the yaw of the last tick's end is lastYaw.
+        WorldRenderEvents.END_EXTRACTION.register(
+                rendered -> {
+                    final LocalPlayer player = Minecraft.getInstance().player;
+                    this.turnedBetweenTicks |=
+                            player != null
+                                    && player.input instanceof BedWalker
+                                    && player.getYRot() != this.lastYaw;
+                });
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             this.server = singleplayer.getServer();
             this.server.runOnServer(
@@ -143,7 +154,11 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.givesUp("low-safe-fall", "a drop that hurts this player", -3, this::drop);
             this.server.runCommand("attribute @p minecraft:safe_fall_distance base reset");
             this.stopsAtABrokenBridge();
+            this.reaches("ice", "a winding path of ice over a deep drop", 0, this::ice);
             this.givesUp("gap", "a gap of five blocks", 0, this::gap);
+        }
+        if (!this.turnedBetweenTicks) {
+            this.failures.add("the view turned only on ticks, not with the frames between them");
         }
         if (!this.failures.isEmpty()) {
             throw new AssertionError(
@@ -241,6 +256,17 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         // Only the winding path crosses.
         course.fill(-4, 0, 1, -4, 2, 9, STONE);
         course.fill(7, 0, 1, 7, 2, 9, STONE);
+    }
+
+    private void ice(final Course course) {
+        final BlockState ice = Blocks.PACKED_ICE.defaultBlockState();
+        course.floor(0, -1, 0);
+        course.fill(0, -1, 1, 0, -1, 4, ice);
+        course.fill(0, -1, 4, 3, -1, 4, ice);
+        course.fill(3, -1, 4, 3, -1, 7, ice);
+        course.fill(0, -1, 7, 3, -1, 7, ice);
+        course.fill(0, -1, 7, 0, -1, 9, ice);
+        course.floor(0, 10, BED_Z + 1);
     }
 
     private void magma(final Course course) {

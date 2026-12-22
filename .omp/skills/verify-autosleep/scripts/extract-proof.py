@@ -181,6 +181,7 @@ SAFEGUARD_STEPS = (
     "terrain-gate-over-a-drop",
     "terrain-low-safe-fall",
     "terrain-broken-bridge",
+    "terrain-ice",
     "terrain-gap",
 )
 

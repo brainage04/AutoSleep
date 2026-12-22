@@ -12,7 +12,7 @@ Verification uses the repo's client GameTest suite (`./gradlew --no-daemon runCl
 - `io.github.brainage04.autosleep.AutoSleepClientGameTest` (steps 1 to 4, dedicated server)
 - `io.github.brainage04.autosleep.BedRuleClientGameTest` (steps 5 to 18, singleplayer then dedicated server)
 - `io.github.brainage04.autosleep.SafeguardsClientGameTest` (steps 19 to 46, dedicated server then singleplayer)
-- `io.github.brainage04.autosleep.TerrainClientGameTest` (steps 47 to 63, singleplayer)
+- `io.github.brainage04.autosleep.TerrainClientGameTest` (steps 47 to 64, singleplayer)
 
 Read the feature map index at `skill://verify-autosleep/features/README.md` before driving a feature.
 
@@ -62,7 +62,7 @@ Because `runClientGameTest` is a batch run rather than a standing daemon, doctor
 .omp/skills/verify-autosleep/scripts/doctor.sh "$PWD"
 ```
 
-2. Post-flight on fetched logs after the job finishes (or after any surprise): confirms `latest.log` exists, `AutoSleep client initialised.` appeared, `[CLIENT_GAMETEST_RECORDER]` markers were emitted, and each checked step emitted its positive completion line (`[SAFEGUARD] <id>: passed` for safeguard steps, or the terminal showcase and `[BED_RULE]` outcome lines for showcase and bed-rule steps) without failure markers or assertion errors. Running `doctor.sh --log <latest.log>` without `--step` checks all 63 known steps.
+2. Post-flight on fetched logs after the job finishes (or after any surprise): confirms `latest.log` exists, `AutoSleep client initialised.` appeared, `[CLIENT_GAMETEST_RECORDER]` markers were emitted, and each checked step emitted its positive completion line (`[SAFEGUARD] <id>: passed` for safeguard steps, or the terminal showcase and `[BED_RULE]` outcome lines for showcase and bed-rule steps) without failure markers or assertion errors. Running `doctor.sh --log <latest.log>` without `--step` checks all 64 known steps.
 
 ```bash
 .omp/skills/verify-autosleep/scripts/doctor.sh \

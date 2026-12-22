@@ -955,7 +955,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.modMessages.clear();
         this.night();
         this.waitForTheWalk();
-        this.context.getInput().holdKeyFor(options -> options.keyLeft, 2);
+        // Down and up again between two ticks.
+        this.context.getInput().pressKey(options -> options.keyLeft);
         this.serverBedUses.clear();
         this.clientBedUses.set(0);
         this.context.waitTicks(WATCH_TICKS * 3);

@@ -91,7 +91,7 @@ Each of those steps starts its night from a day, because a player woken at night
 |45|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
 |46|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
 
-`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 63. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk.
+`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 64. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk and must also turn between ticks.
 
 |Step|Id|Between the player and the bed|Expected|
 |---|---|---|---|
@@ -111,7 +111,8 @@ Each of those steps starts its night from a day, because a player woken at night
 |60|`terrain-gate-over-a-drop`|a closed fence gate over a drop|stays, tells the player once|
 |61|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
 |62|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
-|63|`terrain-gap`|a gap of five blocks|stays, tells the player once|
+|63|`terrain-ice`|a winding path of packed ice, one block wide, over a deep drop|sleeps|
+|64|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell
 ./gradlew runClientGameTest

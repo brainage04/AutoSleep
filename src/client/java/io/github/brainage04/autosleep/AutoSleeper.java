@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -154,7 +155,7 @@ public final class AutoSleeper {
             this.walker.release(player);
         } else if (this.walk != null) {
             final Walk current = this.walk;
-            if (movementKeyDown(minecraft.options)) {
+            if (movementKeyPressed(minecraft.options)) {
                 this.stopWalking();
                 this.stayUp = Night.of(world, level);
                 player.displayClientMessage(Component.translatable(STOPPED_MESSAGE), false);
@@ -231,7 +232,6 @@ public final class AutoSleeper {
         }
     }
 
-    /** Turns the view on between ticks during a walk. */
     public void frame(final Minecraft minecraft) {
         if (this.walk != null && minecraft.player != null) {
             this.walker.frame(
@@ -438,8 +438,12 @@ public final class AutoSleeper {
         if (newWalk) {
             this.walkTicks = 0;
         }
+        // A walk that goes on was steered this tick: again would turn the view twice.
+        if (this.walk == null) {
+            discardMovementPresses(minecraft.options);
+            this.walker.steer(minecraft, player);
+        }
         this.walk = new Walk(bed, target);
-        this.walker.steer(minecraft, player);
     }
 
     private void stopWalking() {
@@ -449,13 +453,40 @@ public final class AutoSleeper {
         }
     }
 
+    private static KeyMapping[] movementKeys(final Options options) {
+        return new KeyMapping[] {
+            options.keyUp,
+            options.keyDown,
+            options.keyLeft,
+            options.keyRight,
+            options.keyJump,
+            options.keyShift
+        };
+    }
+
     private static boolean movementKeyDown(final Options options) {
-        return options.keyUp.isDown()
-                || options.keyDown.isDown()
-                || options.keyLeft.isDown()
-                || options.keyRight.isDown()
-                || options.keyJump.isDown()
-                || options.keyShift.isDown();
+        for (final KeyMapping key : movementKeys(options)) {
+            if (key.isDown()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Also a press that ended before this tick, which vanilla counts but never reads. */
+    private static boolean movementKeyPressed(final Options options) {
+        for (final KeyMapping key : movementKeys(options)) {
+            if (key.isDown() || key.consumeClick()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void discardMovementPresses(final Options options) {
+        for (final KeyMapping key : movementKeys(options)) {
+            while (key.consumeClick()) {}
+        }
     }
 
     private record Question(ClientLevel level, BlockPos head) {}

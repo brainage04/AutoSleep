@@ -6,6 +6,7 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -15,6 +16,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LadderBlock;
@@ -113,7 +115,8 @@ final class BedWalker extends ClientInput {
             this.path = null;
             return false;
         }
-        final boolean walk = distance > NODE_CENTRED;
+        final Vec3 push = way.subtract(slide(player)).horizontal();
+        final boolean walk = push.length() > NODE_CENTRED;
         final boolean stepUp = way.y > player.maxUpStep();
         final boolean careful =
                 !stepUp
@@ -125,7 +128,7 @@ final class BedWalker extends ClientInput {
                         || player.onClimbable() && way.y > 0.0D
                         || player.horizontalCollision && stepUp;
         if (walk) {
-            this.heading = way.horizontal().normalize().scale(careful ? CAREFUL_SPEED : 1.0D);
+            this.heading = push.normalize().scale(careful ? CAREFUL_SPEED : 1.0D);
         }
 
         if (this.doorCooldown > 0) {
@@ -150,7 +153,6 @@ final class BedWalker extends ClientInput {
         this.view.tick(player, yaw, player.getXRot());
     }
 
-    /** Turns the view by this frame's part of the tick. */
     void frame(final LocalPlayer player, final float partOfTick) {
         this.view.frame(player, partOfTick);
     }
@@ -203,6 +205,17 @@ final class BedWalker extends ClientInput {
         this.playersInput = null;
     }
 
+    /** How far the player still slides on ice without a key: the walk brakes for it. */
+    private static Vec3 slide(final LocalPlayer player) {
+        final float friction =
+                player.level().getBlockState(player.getOnPos()).getBlock().getFriction();
+        if (!player.onGround() || friction <= Blocks.STONE.getFriction()) {
+            return Vec3.ZERO;
+        }
+        // Each tick keeps this part of the speed (LivingEntity.java:2354).
+        return player.getDeltaMovement().scale(1.0D / (1.0D - friction * 0.91D));
+    }
+
     private static boolean holds(final LocalPlayer player, final Node node) {
         final BlockPos pos = node.asBlockPos();
         final BlockPos ground = pos.below();
@@ -210,14 +223,18 @@ final class BedWalker extends ClientInput {
             return player.level().getFluidState(pos).is(FluidTags.WATER);
         }
         if (node.type == PathType.OPEN) {
-            return player.level().getBlockState(pos).getBlock() instanceof LadderBlock
-                    || player.level().getBlockState(ground).getBlock() instanceof LadderBlock;
+            return isLadder(player.level().getBlockState(pos))
+                    || isLadder(player.level().getBlockState(ground));
         }
         return player.level().getFluidState(pos).isEmpty()
                 && !player.level()
                         .getBlockState(ground)
                         .getCollisionShape(player.level(), ground)
                         .isEmpty();
+    }
+
+    private static boolean isLadder(final BlockState state) {
+        return state.getBlock() instanceof LadderBlock && state.is(BlockTags.CLIMBABLE);
     }
 
     private static boolean reached(final LocalPlayer player, final Path path) {
@@ -395,8 +412,7 @@ final class BedWalker extends ClientInput {
         }
 
         private boolean isLadder(final int x, final int y, final int z) {
-            return this.currentContext.getBlockState(this.probe.set(x, y, z)).getBlock()
-                    instanceof LadderBlock;
+            return BedWalker.isLadder(this.currentContext.getBlockState(this.probe.set(x, y, z)));
         }
     }
 }
