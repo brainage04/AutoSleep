@@ -55,7 +55,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
 
     private static final float FACING_DEGREES = 20.0F;
 
-    /** A slide this short ends on the block the player stands on. */
+    /** How far, in blocks, the player may still slide when a walk on ice ends. */
     private static final double STANDING = 0.2D;
 
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
@@ -376,16 +376,17 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         this.reportPass(id, failuresBefore);
     }
 
-    private static double slideOnIce(final LocalPlayer player) {
-        return player.getDeltaMovement().horizontalDistance()
-                / (1.0D - Blocks.PACKED_ICE.getFriction() * 0.91D);
+    private static double slideOnIce(final double speed) {
+        return speed / (1.0D - Blocks.PACKED_ICE.getFriction() * 0.91D);
     }
 
     /** Without braking the player's speed on the ice carries it over the edge of the hole. */
     private void assertWouldSlideInto(final String id, final int holeZ) {
         final double rest =
                 this.context.computeOnClient(
-                        client -> client.player.getZ() + slideOnIce(client.player));
+                        client ->
+                                client.player.getZ()
+                                        + slideOnIce(client.player.getDeltaMovement().z));
         final double overTheEdge =
                 START.getZ() + holeZ + EntityType.PLAYER.getDimensions().width() / 2.0D;
         if (rest < overTheEdge) {
@@ -487,7 +488,8 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                     player.level()
                             .getBlockState(player.getBlockPosBelowThatAffectsMyMovement())
                             .is(Blocks.PACKED_ICE);
-            this.slideAtTheEnd = onIce ? slideOnIce(player) : 0.0D;
+            this.slideAtTheEnd =
+                    onIce ? slideOnIce(player.getDeltaMovement().horizontalDistance()) : 0.0D;
         }
         this.walked = walks;
         if (walks) {
