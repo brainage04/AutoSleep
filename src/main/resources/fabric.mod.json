@@ -3,7 +3,7 @@
 	"id": "${mod_id}",
 	"version": "${mod_version}",
 	"name": "${mod_name}",
-	"description": "AutoSleep walks you to the nearest bed and puts you to sleep when the game allows it.",
+	"description": "Walks you to the nearest bed and puts you to sleep when the game allows it",
 	"authors": [
 		"brainage04"
 	],
