@@ -48,11 +48,18 @@ final class BedWalker extends ClientInput {
     private static final float CAREFUL_SPEED = 0.3F;
     private static final int DOOR_RETRY_TICKS = 10;
 
+    /** Below this part of full speed a direction is rounding error, not a key. */
+    private static final float KEY_PRESSED = 0.01F;
+
     private final PathFinder pathFinder = new PathFinder(new PlayerNodes(), MAX_VISITED_NODES);
 
     private @Nullable Path path;
     private @Nullable ClientInput playersInput;
     private int doorCooldown;
+
+    private final ViewTurn view = new ViewTurn();
+    private Vec3 heading = Vec3.ZERO;
+    private boolean jump;
 
     boolean findPath(final LocalPlayer player, final BlockPos bed) {
         final BlockPos from = player.blockPosition();
@@ -79,9 +86,16 @@ final class BedWalker extends ClientInput {
         if (player.input != this) {
             this.playersInput = player.input;
             player.input = this;
-            player.setSprinting(false);
         }
-        this.standStill();
+        player.setSprinting(false);
+        this.heading = Vec3.ZERO;
+        this.jump = false;
+        final boolean onTheWay = this.followPath(minecraft, player);
+        this.press(player);
+        return onTheWay;
+    }
+
+    private boolean followPath(final Minecraft minecraft, final LocalPlayer player) {
         if (this.path == null) {
             return true;
         }
@@ -100,33 +114,75 @@ final class BedWalker extends ClientInput {
             return false;
         }
         final boolean walk = distance > NODE_CENTRED;
-        if (walk) {
-            player.setYRot(BedLook.normalizeYaw(BedLook.yawTo(Vec3.ZERO, way)));
-        }
         final boolean stepUp = way.y > player.maxUpStep();
         final boolean careful =
                 !stepUp
                         && (way.y < -1.0D
                                 || node.type == PathType.DANGER_FIRE
                                 || node.type == PathType.DANGER_OTHER);
-        final boolean jump =
+        this.jump =
                 player.isInWater()
                         || player.onClimbable() && way.y > 0.0D
                         || player.horizontalCollision && stepUp;
-        this.keyPresses = new Input(walk, false, false, false, jump, false, false);
-        this.moveVector = walk ? new Vec2(0.0F, careful ? CAREFUL_SPEED : 1.0F) : Vec2.ZERO;
+        if (walk) {
+            this.heading = way.horizontal().normalize().scale(careful ? CAREFUL_SPEED : 1.0D);
+        }
 
         if (this.doorCooldown > 0) {
             this.doorCooldown--;
-        } else if (player.horizontalCollision && walk) {
-            this.useDoorAhead(minecraft, player, way);
+        } else if (player.horizontalCollision
+                && walk
+                && this.useDoorAhead(minecraft, player, way)) {
+            return true;
         }
+        this.lookAhead(player, this.path);
         return true;
     }
 
-    private void standStill() {
-        this.keyPresses = Input.EMPTY;
-        this.moveVector = Vec2.ZERO;
+    /** Looks at the node after the next one, so that the view starts to turn before a corner. */
+    private void lookAhead(final LocalPlayer player, final Path path) {
+        final int ahead = Math.min(path.getNextNodeIndex() + 1, path.getNodeCount() - 1);
+        final Vec3 way = wayTo(player, path.getNode(ahead));
+        final float yaw =
+                way.horizontalDistance() > NODE_CENTRED
+                        ? BedLook.yawTo(Vec3.ZERO, way)
+                        : player.getYRot();
+        this.view.tick(player, yaw, player.getXRot());
+    }
+
+    /** Turns the view by this frame's part of the tick. */
+    void frame(final LocalPlayer player, final float partOfTick) {
+        this.view.frame(player, partOfTick);
+    }
+
+    /** The view turned since {@link #steer}: press the keys that still lead to the next node. */
+    @Override
+    public void tick() {
+        final LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            this.press(player);
+        }
+    }
+
+    /** Presses the keys that move the player along the heading, wherever the view points. */
+    private void press(final LocalPlayer player) {
+        final Vec3 seen = this.heading.yRot(player.getYRot() * Mth.DEG_TO_RAD);
+        final float left = (float) seen.x;
+        final float forward = (float) seen.z;
+        this.keyPresses =
+                new Input(
+                        forward > KEY_PRESSED,
+                        forward < -KEY_PRESSED,
+                        left > KEY_PRESSED,
+                        left < -KEY_PRESSED,
+                        this.jump,
+                        false,
+                        false);
+        // The game speeds a diagonal up to the edge of a square (LocalPlayer.java:699): undo it.
+        final float length = Mth.sqrt(left * left + forward * forward);
+        final float slower =
+                length > 0.0F ? Math.max(Math.abs(left), Math.abs(forward)) / length : 0.0F;
+        this.moveVector = new Vec2(left * slower, forward * slower);
     }
 
     boolean arrived() {
@@ -143,6 +199,7 @@ final class BedWalker extends ClientInput {
         if (player != null && player.input == this) {
             player.input = this.playersInput;
         }
+        this.view.stop();
         this.playersInput = null;
     }
 
@@ -192,7 +249,9 @@ final class BedWalker extends ClientInput {
         return Vec3.upFromBottomCenterOf(pos, floor - node.y).subtract(player.position());
     }
 
-    private void useDoorAhead(final Minecraft minecraft, final LocalPlayer player, final Vec3 way) {
+    /** Turns to a door or gate in the way and uses it once the crosshair is on it. */
+    private boolean useDoorAhead(
+            final Minecraft minecraft, final LocalPlayer player, final Vec3 way) {
         final Vec3 from = player.position().add(0.0D, 0.5D, 0.0D);
         final Vec3 to = from.add(way.multiply(1.0D, 0.0D, 1.0D).normalize());
         final BlockHitResult door =
@@ -208,15 +267,20 @@ final class BedWalker extends ClientInput {
         if (door.getType() != HitResult.Type.BLOCK
                 || !DoorBlock.isWoodenDoor(state)
                         && !(state.getBlock() instanceof FenceGateBlock)) {
-            return;
+            return false;
         }
-        BedLook.lookAt(player, door.getLocation());
+        final Vec3 eye = player.getEyePosition();
+        this.view.tick(
+                player,
+                BedLook.yawTo(eye, door.getLocation()),
+                BedLook.pitchTo(eye, door.getLocation()));
         if (player.raycastHitResult(1.0F, player) instanceof BlockHitResult seen
                 && seen.getType() == HitResult.Type.BLOCK
                 && seen.getBlockPos().equals(door.getBlockPos())) {
             minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, seen);
             this.doorCooldown = DOOR_RETRY_TICKS;
         }
+        return true;
     }
 
     /** The path finder asks a mob for its size and place: this one is never in the level. */

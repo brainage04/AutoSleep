@@ -21,7 +21,7 @@ On a server the walk starts on the first tick the game lets you sleep. In single
 
 ## Walking to the bed
 
-The mod finds the way with Minecraft's own mob path finder and presses forward and jump for you. It looks again every second, so a changed world changes the way.
+The mod finds the way with Minecraft's own mob path finder and presses the movement keys and jump for you. It looks again every second, so a changed world changes the way. The view turns with the way at up to 10 degrees a tick, and the walk follows the way even while the view still turns.
 A walk opens doors and fence gates, climbs ladders, swims and steps up one block. It never breaks or places a block, and never takes a drop that would hurt you, more than 3 blocks at most.
 It never walks through lava, fire, magma blocks, cactus or powder snow, and it slows down beside lava. It does not cross trapdoors, climb vines or scaffolding, or jump over gaps.
 

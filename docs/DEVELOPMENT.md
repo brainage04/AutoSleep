@@ -18,7 +18,7 @@ Its bespoke `release.yml` runs the strict build and the client GameTests with a 
 ./gradlew test
 ```
 
-runs the Fabric-aware metadata tests and the `BedLook` turn tests.
+runs the Fabric-aware metadata tests and the tests of `BedLook`, the look at a bed, and `ViewTurn`, the turn during a walk.
 
 The client GameTests in `src/gametest` run these steps in order. Each step's number and id show in the recording panel in the top-right corner (a 1.21.11 port of MinecraftModConventions' recording HUD), and the log has a `[CLIENT_GAMETEST_RECORDER]` line for it. The top-left panel shows the day time out of 24000, the Overworld's night by the clock, the dimension, and whether the client sees it as night.
 
@@ -91,7 +91,7 @@ Each of those steps starts its night from a day, because a player woken at night
 |45|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
 |46|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
 
-`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 63. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire.
+`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 63. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk.
 
 |Step|Id|Between the player and the bed|Expected|
 |---|---|---|---|

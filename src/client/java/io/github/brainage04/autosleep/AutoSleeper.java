@@ -231,6 +231,15 @@ public final class AutoSleeper {
         }
     }
 
+    /** Turns the view on between ticks during a walk. */
+    public void frame(final Minecraft minecraft) {
+        if (this.walk != null && minecraft.player != null) {
+            this.walker.frame(
+                    minecraft.player,
+                    minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        }
+    }
+
     private void use(
             final Minecraft minecraft,
             final LocalPlayer player,
