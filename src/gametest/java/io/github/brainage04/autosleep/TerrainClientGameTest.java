@@ -153,25 +153,34 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.reaches("ladder-up", "a ladder up to the bed", 4, this::ladderUp);
             this.reaches("ladder-down", "a ladder down to the bed", -5, this::ladderDown);
             this.reaches("door", "a closed door", 0, this::door);
-            this.reaches(
-                    "door-two-blocks",
-                    "a door two blocks away",
-                    0,
-                    course -> room(course, BED_Z - 3));
-            this.reaches(
-                    "door-three-blocks",
-                    "a door three blocks away",
-                    0,
-                    course -> room(course, BED_Z - 4));
-            this.reaches(
-                    "door-one-block",
-                    "a door right beside it",
-                    0,
-                    course -> room(course, BED_Z - 2));
+            for (final Direction panel : new Direction[] {Direction.SOUTH, Direction.NORTH}) {
+                final String side = panel == Direction.SOUTH ? "" : "-panel-inside";
+                this.reaches(
+                        "door-one-block" + side,
+                        "a door right beside it",
+                        0,
+                        course -> room(course, BED_Z - 2, panel));
+                this.reaches(
+                        "door-two-blocks" + side,
+                        "a door two blocks away",
+                        0,
+                        course -> room(course, BED_Z - 3, panel));
+                this.reaches(
+                        "door-three-blocks" + side,
+                        "a door three blocks away",
+                        0,
+                        course -> room(course, BED_Z - 4, panel));
+                this.bedZ = BED_IN_REACH_Z;
+                this.reaches(
+                        "door-in-reach" + side,
+                        "a door, both in reach",
+                        0,
+                        course -> room(course, 1, panel));
+                this.bedZ = BED_Z;
+            }
             this.reaches("double-door", "a double door", 0, this::doubleDoor);
             this.reaches("door-round-the-corner", "a door round the corner", 0, this::sideDoor);
             this.bedZ = BED_IN_REACH_Z;
-            this.reaches("door-in-reach", "a door, both in reach", 0, course -> room(course, 1));
             this.staysOutside("iron-door", "an iron door, both in reach", this::ironDoor);
             this.bedZ = BED_Z;
             this.reaches("open-door-across", "an open door across the way", 0, this::openDoor);
@@ -251,29 +260,33 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     }
 
     /** A wall across the way with a closed door in it. */
-    private static void room(final Course course, final int doorZ) {
-        room(course, doorZ, Blocks.OAK_DOOR.defaultBlockState());
+    private static void room(final Course course, final int doorZ, final Direction facing) {
+        room(
+                course,
+                doorZ,
+                Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing));
     }
 
     private static void room(final Course course, final int doorZ, final BlockState door) {
         course.floor(0, -1, BED_Z + 1);
         course.fill(-1, 0, doorZ, 1, 2, doorZ, STONE);
-        course.door(0, doorZ, door.setValue(DoorBlock.FACING, Direction.SOUTH));
+        course.door(0, doorZ, door);
     }
 
     private void ironDoor(final Course course) {
-        room(course, 1, Blocks.IRON_DOOR.defaultBlockState());
+        room(
+                course,
+                1,
+                Blocks.IRON_DOOR
+                        .defaultBlockState()
+                        .setValue(DoorBlock.FACING, Direction.SOUTH));
     }
 
     private void doubleDoor(final Course course) {
-        room(course, BED_Z - 3);
-        course.door(
-                1,
-                BED_Z - 3,
-                Blocks.OAK_DOOR
-                        .defaultBlockState()
-                        .setValue(DoorBlock.FACING, Direction.SOUTH)
-                        .setValue(DoorBlock.HINGE, DoorHingeSide.RIGHT));
+        final BlockState door =
+                Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        room(course, BED_Z - 3, door.setValue(DoorBlock.HINGE, DoorHingeSide.RIGHT));
+        course.door(1, BED_Z - 3, door.setValue(DoorBlock.HINGE, DoorHingeSide.LEFT));
     }
 
     /** The bed is in reach through the wall ahead, and the door is in the wall to the side. */
@@ -471,6 +484,10 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         this.assertTold(id, AutoSleeper.BED_UNUSABLE_MESSAGE);
         if (this.context.computeOnClient(client -> client.player.getZ()) > START.getZ() + 1.0D) {
             this.fail(id, "went through the door");
+        }
+        if (this.context.computeOnClient(
+                client -> client.level.getBlockState(START.south()).getValue(DoorBlock.OPEN))) {
+            this.fail(id, "opened the door");
         }
         this.reportPass(id, failuresBefore);
     }

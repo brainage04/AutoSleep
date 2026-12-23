@@ -23,6 +23,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.storage.LevelResource;
@@ -221,10 +222,11 @@ public final class AutoSleeper {
             return;
         }
 
-        final boolean waitsForMonsters =
-                this.notSafe != null && this.notSafe.night().inWorld(world);
+        final boolean waitsForMonsters = this.waitsForMonsters(world);
+        final boolean arrived =
+                this.walk != null && this.walk.bed().equals(question) && this.walker.arrived();
         if (inReach(player, bed)
-                && (waitsForMonsters || this.walker.arrived() || sees(player, level, bed))) {
+                && (waitsForMonsters || arrived || sees(player, level, bed))) {
             this.lookAt(player, question, bed);
         } else if (waitsForMonsters) {
             this.stopWalking();
@@ -255,6 +257,11 @@ public final class AutoSleeper {
         if (!(hit instanceof BlockHitResult blockHit)
                 || blockHit.getType() != HitResult.Type.BLOCK
                 || !sameBed(level, blockHit.getBlockPos(), aimed.target())) {
+            if (hit instanceof BlockHitResult door
+                    && isClosedDoor(level.getBlockState(door.getBlockPos()))
+                    && !this.waitsForMonsters(world(minecraft))) {
+                minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, door);
+            }
             this.fail(player, aimed.bed(), 1, BED_UNUSABLE_MESSAGE);
             this.cooldownTicks = MISSED_LOOK_RETRY_TICKS;
             return;
@@ -416,6 +423,15 @@ public final class AutoSleeper {
                 && Math.abs(player.getY() - bottomCenter.y) <= BED_RANGE_VERTICAL
                 && Math.abs(player.getZ() - bottomCenter.z) <= BED_RANGE_HORIZONTAL
                 && player.isWithinBlockInteractionRange(bed, 0.0D);
+    }
+
+    private boolean waitsForMonsters(@Nullable final Object world) {
+        return this.notSafe != null && this.notSafe.night().inWorld(world);
+    }
+
+    /** In the doorway itself, a door that closes on the bed's side is still in front of the bed. */
+    private static boolean isClosedDoor(final BlockState state) {
+        return DoorBlock.isWoodenDoor(state) && !state.getValue(DoorBlock.OPEN);
     }
 
     /** Whether no block, such as a closed door, stands between the player's eyes and the bed. */

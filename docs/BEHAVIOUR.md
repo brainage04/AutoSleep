@@ -40,7 +40,7 @@ Waking up in the morning works the same way until your client sees the new day, 
 The mod waits, without turning your view, while you sneak with anything in either hand, because a right click then uses that item on the bed (placing a block on it, for example) instead of the bed.
 It does nothing while a screen is open (the pause menu, your inventory, the death screen), while a singleplayer game is paused (also under the loading overlay of a resource reload) or while you are in spectator mode.
 
-If the crosshair cannot reach the bed (a cat in the way, or an iron door or a wall that it finds no way round) or the server refuses it (someone else in it, a plugin), the mod tries that bed 3 times, tells you once in chat and leaves it alone until the next night.
+If the crosshair cannot reach the bed (a cat in the way, or a floor, a wall or an iron door that it finds no way round) or the server refuses it (someone else in it, a plugin), the mod tries that bed 3 times, tells you once in chat and leaves it alone until the next night.
 A bed that the mod finds no way to, or does not reach within 30 seconds of walking (behind a door the server will not open, for example), is left alone at once, with a message too. Time with a screen open (the pause menu, for example) or with a singleplayer game paused does not count. Either way the mod then tries the next nearest bed.
 
 Using a bed sets your respawn point there, as your own right click does, even when the server then refuses sleep. The mod picks the nearest bed within 24 blocks, which may be a bed in a village or in someone else's base, so your respawn point can move to it.
