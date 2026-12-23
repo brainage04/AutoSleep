@@ -80,6 +80,9 @@ public final class AutoSleeper {
 
     private final Map<Question, Integer> failedTries = new HashMap<>();
 
+    /** Opened from its own doorway tonight: found shut again, it counts as a failed try. */
+    private @Nullable BlockPos openedDoor;
+
     private @Nullable Aim aim;
 
     private @Nullable Question usedBed;
@@ -258,8 +261,12 @@ public final class AutoSleeper {
                 || !sameBed(level, blockHit.getBlockPos(), aimed.target())) {
             if (hit instanceof BlockHitResult door
                     && isClosedDoor(level.getBlockState(door.getBlockPos()))
+                    && !door.getBlockPos().equals(this.openedDoor)
                     && !this.waitsForMonsters(world(minecraft))) {
                 minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, door);
+                this.openedDoor = door.getBlockPos();
+                this.cooldownTicks = MISSED_LOOK_RETRY_TICKS;
+                return;
             }
             this.fail(player, aimed.bed(), 1, BED_UNUSABLE_MESSAGE);
             this.cooldownTicks = MISSED_LOOK_RETRY_TICKS;
@@ -314,6 +321,7 @@ public final class AutoSleeper {
     }
 
     private void startNewNight() {
+        this.openedDoor = null;
         this.failedTries.clear();
         this.aim = null;
         this.usedBed = null;

@@ -608,8 +608,9 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         if (turn > MAX_TURN_PER_TICK) {
             this.fail(id, "the view turned " + turn + " degrees in one tick");
         }
-        // A bed in reach at the start takes a step into the doorway, not a walk.
-        if (this.bedZ == BED_Z && !this.context.computeOnClient(client -> this.facedTheBed)) {
+        // One step into the doorway needs no turn.
+        if (!id.equals("door-in-reach-panel-inside")
+                && !this.context.computeOnClient(client -> this.facedTheBed)) {
             this.fail(id, "the view never turned to the way");
         }
     }
