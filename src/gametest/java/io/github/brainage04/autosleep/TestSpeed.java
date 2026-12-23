@@ -3,7 +3,9 @@ package io.github.brainage04.autosleep;
 import java.util.concurrent.ForkJoinPool;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.util.Util;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * Runs the client GameTests faster than 20 ticks per second when {@code autosleep.testTicksPerSecond} says so. The
@@ -13,6 +15,13 @@ public final class TestSpeed {
     private static final int TICKS_PER_SECOND =
             Integer.getInteger("autosleep.testTicksPerSecond", SharedConstants.TICKS_PER_SECOND);
 
+    static {
+        if (TICKS_PER_SECOND <= 0) {
+            throw new IllegalArgumentException(
+                    "autosleep.testTicksPerSecond must be positive: " + TICKS_PER_SECOND);
+        }
+    }
+
     private static final boolean ACTIVE = TICKS_PER_SECOND != SharedConstants.TICKS_PER_SECOND;
 
     private static volatile boolean fast;
@@ -21,8 +30,6 @@ public final class TestSpeed {
 
     /** Software rendering takes about 40 ms for the world, longer than a fast tick. */
     private static final long WORLD_DRAW_INTERVAL_MILLIS = 200L;
-
-    private static final int UNLIMITED_FRAMES = 260;
 
     private static boolean gameLoopFrame;
     private static long lastWorldDrawMillis;
@@ -39,12 +46,29 @@ public final class TestSpeed {
                 client.level != null
                         && client.player != null
                         && Util.backgroundExecutor().service() instanceof ForkJoinPool workers
-                        && workers.isQuiescent();
+                        && workers.isQuiescent()
+                        && client.levelRenderer.hasRenderedAllSections()
+                        && chunksInViewLoaded(client);
         final long elapsed = realMillis - lastRealMillis;
         lastRealMillis = realMillis;
         gameMillis +=
                 fast ? elapsed * TICKS_PER_SECOND / SharedConstants.TICKS_PER_SECOND : elapsed;
         return gameMillis;
+    }
+
+    private static boolean chunksInViewLoaded(final Minecraft client) {
+        final ChunkPos centre = client.player.chunkPosition();
+        // The server sends no chunks at the corners and the rim of the view.
+        final int radius = client.options.getEffectiveRenderDistance() - 1;
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) {
+                if (x * x + z * z <= radius * radius
+                        && !client.level.hasChunk(centre.x + x, centre.z + z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     public static long serverTickNanos(final long normalNanos) {
@@ -55,7 +79,7 @@ public final class TestSpeed {
 
     /** Fabric runs at most one tick per frame, so a frame limit would limit the ticks. */
     public static int framerateLimit(final int normalLimit) {
-        return fast ? UNLIMITED_FRAMES : normalLimit;
+        return fast ? Options.UNLIMITED_FRAMERATE_CUTOFF : normalLimit;
     }
 
     public static void gameLoopFrame(final boolean drawing) {
