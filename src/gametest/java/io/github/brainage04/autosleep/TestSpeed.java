@@ -1,5 +1,6 @@
 package io.github.brainage04.autosleep;
 
+import java.util.concurrent.ForkJoinPool;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
@@ -37,7 +38,8 @@ public final class TestSpeed {
         fast =
                 client.level != null
                         && client.player != null
-                        && client.levelRenderer.hasRenderedAllSections();
+                        && Util.backgroundExecutor().service() instanceof ForkJoinPool workers
+                        && workers.isQuiescent();
         final long elapsed = realMillis - lastRealMillis;
         lastRealMillis = realMillis;
         gameMillis +=
