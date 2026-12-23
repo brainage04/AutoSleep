@@ -18,8 +18,7 @@ public abstract class FastTestMinecraftMixin {
             at =
                     @At(
                             value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/DeltaTracker$Timer;advanceTime(JZ)I"),
+                            target = "Lnet/minecraft/client/DeltaTracker$Timer;advanceTime(JZ)I"),
             index = 0)
     private long autosleep$gameTime(final long realMillis) {
         return TestSpeed.gameTimeMillis(realMillis);

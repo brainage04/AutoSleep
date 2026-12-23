@@ -9,8 +9,9 @@ import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 
 /**
- * Runs the client GameTests faster than 20 ticks per second when {@code autosleep.testTicksPerSecond} says so. The
- * client and the server keep one tick per step, so a test sees the same ticks.
+ * Runs the client GameTests faster than 20 ticks per second when {@code
+ * autosleep.testTicksPerSecond} says so. The client and the server keep one tick per step, so a
+ * test sees the same ticks.
  */
 public final class TestSpeed {
     private static final int TICKS_PER_SECOND =
@@ -37,7 +38,10 @@ public final class TestSpeed {
 
     private TestSpeed() {}
 
-    /** Called once per frame. A tick limit on loading a world or its chunks needs normal ticks, so those stay slow. */
+    /**
+     * Called once per frame. A tick limit on loading a world or its chunks needs normal ticks, so
+     * those stay slow.
+     */
     public static long gameTimeMillis(final long realMillis) {
         if (!ACTIVE) {
             return realMillis;
@@ -46,6 +50,7 @@ public final class TestSpeed {
         fast =
                 client.level != null
                         && client.player != null
+                        && client.player.connection.hasClientLoaded()
                         && Util.backgroundExecutor().service() instanceof ForkJoinPool workers
                         && workers.isQuiescent()
                         && client.levelRenderer.hasRenderedAllSections()
