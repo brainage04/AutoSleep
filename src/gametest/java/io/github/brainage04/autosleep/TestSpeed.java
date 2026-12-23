@@ -1,6 +1,7 @@
 package io.github.brainage04.autosleep;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 
 /**
@@ -13,7 +14,9 @@ public final class TestSpeed {
 
     private static final boolean ACTIVE = TICKS_PER_SECOND != SharedConstants.TICKS_PER_SECOND;
 
-    private static final long START_MILLIS = Util.getMillis();
+    private static volatile boolean fast;
+    private static long lastRealMillis = Util.getMillis();
+    private static long gameMillis = lastRealMillis;
 
     /** Software rendering takes about 40 ms for the world, longer than a fast tick. */
     private static final long WORLD_DRAW_INTERVAL_MILLIS = 200L;
@@ -25,24 +28,32 @@ public final class TestSpeed {
 
     private TestSpeed() {}
 
+    /** Called once per frame. A tick limit on loading a world or its chunks needs normal ticks, so those stay slow. */
     public static long gameTimeMillis(final long realMillis) {
-        return ACTIVE
-                ? START_MILLIS
-                        + (realMillis - START_MILLIS)
-                                * TICKS_PER_SECOND
-                                / SharedConstants.TICKS_PER_SECOND
-                : realMillis;
+        if (!ACTIVE) {
+            return realMillis;
+        }
+        final Minecraft client = Minecraft.getInstance();
+        fast =
+                client.level != null
+                        && client.player != null
+                        && client.levelRenderer.hasRenderedAllSections();
+        final long elapsed = realMillis - lastRealMillis;
+        lastRealMillis = realMillis;
+        gameMillis +=
+                fast ? elapsed * TICKS_PER_SECOND / SharedConstants.TICKS_PER_SECOND : elapsed;
+        return gameMillis;
     }
 
     public static long serverTickNanos(final long normalNanos) {
-        return ACTIVE
+        return fast
                 ? normalNanos * SharedConstants.TICKS_PER_SECOND / TICKS_PER_SECOND
                 : normalNanos;
     }
 
     /** Fabric runs at most one tick per frame, so a frame limit would limit the ticks. */
     public static int framerateLimit(final int normalLimit) {
-        return ACTIVE ? UNLIMITED_FRAMES : normalLimit;
+        return fast ? UNLIMITED_FRAMES : normalLimit;
     }
 
     public static void gameLoopFrame(final boolean drawing) {
@@ -51,7 +62,7 @@ public final class TestSpeed {
 
     /** The game loop draws the world 5 times a second at most. A screenshot always draws it. */
     public static boolean drawsWorld() {
-        if (!ACTIVE || !gameLoopFrame) {
+        if (!fast || !gameLoopFrame) {
             return true;
         }
         final long now = Util.getMillis();
