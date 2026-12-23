@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
@@ -43,6 +44,10 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     private static final BlockPos START = new BlockPos(3000, 100, 0);
 
     private static final int BED_Z = 12;
+
+    /** The bed's foot is two blocks from the player at the start. */
+    private static final int BED_IN_REACH_Z = 3;
+
     private static final int CLEAR_RADIUS = 26;
     private static final int CLEAR_DOWN = 9;
     private static final int CLEAR_UP = 9;
@@ -76,6 +81,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
     private boolean facedTheBed;
     private boolean walked;
     private double slideAtTheEnd;
+    private int bedZ = BED_Z;
     private volatile boolean turnedBetweenTicks;
 
     /** Sets blocks at positions relative to {@link #START}. */
@@ -147,6 +153,36 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.reaches("ladder-up", "a ladder up to the bed", 4, this::ladderUp);
             this.reaches("ladder-down", "a ladder down to the bed", -5, this::ladderDown);
             this.reaches("door", "a closed door", 0, this::door);
+            for (final Direction panel : new Direction[] {Direction.SOUTH, Direction.NORTH}) {
+                final String side = panel == Direction.SOUTH ? "" : "-panel-inside";
+                this.reaches(
+                        "door-one-block" + side,
+                        "a door right beside it",
+                        0,
+                        course -> room(course, BED_Z - 2, panel));
+                this.reaches(
+                        "door-two-blocks" + side,
+                        "a door two blocks away",
+                        0,
+                        course -> room(course, BED_Z - 3, panel));
+                this.reaches(
+                        "door-three-blocks" + side,
+                        "a door three blocks away",
+                        0,
+                        course -> room(course, BED_Z - 4, panel));
+                this.bedZ = BED_IN_REACH_Z;
+                this.reaches(
+                        "door-in-reach" + side,
+                        "a door, both in reach",
+                        0,
+                        course -> room(course, 1, panel));
+                this.bedZ = BED_Z;
+            }
+            this.reaches("double-door", "a double door", 0, this::doubleDoor);
+            this.reaches("door-round-the-corner", "a door round the corner", 0, this::sideDoor);
+            this.bedZ = BED_IN_REACH_Z;
+            this.staysOutside("iron-door", "an iron door, both in reach", this::ironDoor);
+            this.bedZ = BED_Z;
             this.reaches("open-door-across", "an open door across the way", 0, this::openDoor);
             this.reaches("gate", "a closed fence gate", 0, this::gate);
             this.reaches("fence", "a fence with a gap at the side", 0, this::fence);
@@ -221,6 +257,42 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                 0,
                 4,
                 Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH));
+    }
+
+    /** A wall across the way with a closed door in it. */
+    private static void room(final Course course, final int doorZ, final Direction facing) {
+        room(course, doorZ, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing));
+    }
+
+    private static void room(final Course course, final int doorZ, final BlockState door) {
+        course.floor(0, -1, BED_Z + 1);
+        course.fill(-1, 0, doorZ, 1, 2, doorZ, STONE);
+        course.door(0, doorZ, door);
+    }
+
+    private void ironDoor(final Course course) {
+        room(
+                course,
+                1,
+                Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH));
+    }
+
+    private void doubleDoor(final Course course) {
+        final BlockState door =
+                Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        room(course, BED_Z - 3, door.setValue(DoorBlock.HINGE, DoorHingeSide.RIGHT));
+        course.door(1, BED_Z - 3, door.setValue(DoorBlock.HINGE, DoorHingeSide.LEFT));
+    }
+
+    /** The bed is in reach through the wall ahead, and the door is in the wall to the side. */
+    private void sideDoor(final Course course) {
+        course.fill(-1, -1, -1, 4, -1, BED_Z + 1, STONE);
+        course.fill(-1, 0, BED_Z - 3, 2, 2, BED_Z - 3, STONE);
+        course.fill(2, 0, BED_Z - 3, 2, 2, BED_Z + 1, STONE);
+        course.door(
+                2,
+                BED_Z - 1,
+                Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.WEST));
     }
 
     private void openDoor(final Course course) {
@@ -394,10 +466,35 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         }
     }
 
+    /** The bed is in reach, but behind something the player cannot open. */
+    private void staysOutside(final String id, final String obstacle, final IBuild build) {
+        this.prepare(0, build);
+        step(
+                "terrain-" + id,
+                "Midnight, the bed behind " + obstacle,
+                "Stays where it is and says once that it could not use the bed");
+        final int failuresBefore = this.failures.size();
+        this.server.runCommand("time set midnight");
+        this.context.waitTicks(GIVE_UP_WATCH_TICKS);
+        this.assertTold(id, AutoSleeper.BED_UNUSABLE_MESSAGE);
+        if (this.context.computeOnClient(client -> client.player.getZ()) > START.getZ() + 1.0D) {
+            this.fail(id, "went through the door");
+        }
+        if (this.context.computeOnClient(
+                client -> client.level.getBlockState(START.south()).getValue(DoorBlock.OPEN))) {
+            this.fail(id, "opened the door");
+        }
+        this.reportPass(id, failuresBefore);
+    }
+
     private void assertToldNoWay(final String id) {
+        this.assertTold(id, AutoSleeper.BED_UNREACHABLE_MESSAGE);
+    }
+
+    private void assertTold(final String id, final String message) {
         final List<String> told =
                 this.modMessages.stream().map(TranslatableContents::getKey).toList();
-        if (!told.equals(List.of(AutoSleeper.BED_UNREACHABLE_MESSAGE))) {
+        if (!told.equals(List.of(message))) {
             this.fail(id, "the mod said " + told);
         }
     }
@@ -428,7 +525,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         this.server.runCommand("time set day");
         this.context.waitFor(
                 client -> !client.level.isDarkOutside() && !client.player.isSleeping(), 100);
-        final BlockPos bed = START.offset(0, bedY, BED_Z);
+        final BlockPos bed = START.offset(0, bedY, this.bedZ);
         this.server.runOnServer(
                 minecraftServer -> {
                     final Course course = new Course(minecraftServer.overworld());
@@ -445,8 +542,8 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                             Blocks.RED_BED
                                     .defaultBlockState()
                                     .setValue(BedBlock.FACING, Direction.SOUTH);
-                    course.set(0, bedY, BED_Z - 1, state.setValue(BedBlock.PART, BedPart.FOOT));
-                    course.set(0, bedY, BED_Z, state.setValue(BedBlock.PART, BedPart.HEAD));
+                    course.set(0, bedY, this.bedZ - 1, state.setValue(BedBlock.PART, BedPart.FOOT));
+                    course.set(0, bedY, this.bedZ, state.setValue(BedBlock.PART, BedPart.HEAD));
                 });
         final Vec3 feet = Vec3.atBottomCenterOf(START);
         this.server.runCommand("tp @a " + feet.x + " " + feet.y + " " + feet.z + " 180 10");
@@ -511,7 +608,9 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         if (turn > MAX_TURN_PER_TICK) {
             this.fail(id, "the view turned " + turn + " degrees in one tick");
         }
-        if (!this.context.computeOnClient(client -> this.facedTheBed)) {
+        // One step into the doorway needs no turn.
+        if (!id.equals("door-in-reach-panel-inside")
+                && !this.context.computeOnClient(client -> this.facedTheBed)) {
             this.fail(id, "the view never turned to the way");
         }
     }
