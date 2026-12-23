@@ -7,6 +7,7 @@ import net.minecraft.client.Options;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 /**
  * Runs the client GameTests faster than 20 ticks per second when {@code
@@ -15,7 +16,10 @@ import net.minecraft.world.level.ChunkPos;
  */
 public final class TestSpeed {
     private static final int TICKS_PER_SECOND =
-            Integer.getInteger("autosleep.testTicksPerSecond", SharedConstants.TICKS_PER_SECOND);
+            Integer.parseInt(
+                    System.getProperty(
+                            "autosleep.testTicksPerSecond",
+                            Integer.toString(SharedConstants.TICKS_PER_SECOND)));
 
     static {
         if (TICKS_PER_SECOND <= 0) {
@@ -65,11 +69,14 @@ public final class TestSpeed {
     private static boolean chunksInViewLoaded(final Minecraft client) {
         final ChunkPos centre = client.player.chunkPosition();
         final int distance = client.options.getEffectiveRenderDistance();
-        final int radius = distance + 1;
-        for (int x = -radius; x <= radius; x++) {
-            for (int z = -radius; z <= radius; z++) {
+        for (int x = -distance; x <= distance; x++) {
+            for (int z = -distance; z <= distance; z++) {
                 if (ChunkTrackingView.isInViewDistance(0, 0, distance, x, z)
-                        && !client.level.hasChunk(centre.x + x, centre.z + z)) {
+                        && client.level
+                                        .getChunkSource()
+                                        .getChunk(
+                                                centre.x + x, centre.z + z, ChunkStatus.FULL, false)
+                                == null) {
                     return false;
                 }
             }
