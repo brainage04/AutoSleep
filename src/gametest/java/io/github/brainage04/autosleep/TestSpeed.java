@@ -1,5 +1,6 @@
 package io.github.brainage04.autosleep;
 
+import io.github.brainage04.autosleep.mixin.ClientLevelAccessor;
 import java.util.concurrent.ForkJoinPool;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -58,6 +59,7 @@ public final class TestSpeed {
                         && client.player.connection.hasClientLoaded()
                         && Util.backgroundExecutor().service() instanceof ForkJoinPool workers
                         && workers.isQuiescent()
+                        && ((ClientLevelAccessor) client.level).getLightUpdateQueue().isEmpty()
                         && client.levelRenderer.hasRenderedAllSections()
                         && chunksInViewLoaded(client);
         final long elapsed = realMillis - lastRealMillis;
@@ -99,7 +101,10 @@ public final class TestSpeed {
         gameLoopFrame = drawing;
     }
 
-    /** The game loop draws the world 5 times a second at most. A screenshot always draws it. */
+    /**
+     * The game loop draws the world 5 times a second at most. Fabric draws a screenshot outside the
+     * game loop.
+     */
     public static boolean drawsWorld() {
         if (!fast || !gameLoopFrame) {
             return true;
