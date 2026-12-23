@@ -99,23 +99,34 @@ Each of those steps starts its night from a day, because a player woken at night
 |48|`terrain-ladder-up`|a ladder four blocks up|sleeps|
 |49|`terrain-ladder-down`|a ladder five blocks down|sleeps|
 |50|`terrain-door`|a closed door|sleeps|
-|51|`terrain-open-door-across`|an open door whose panel is across the way|sleeps|
-|52|`terrain-gate`|a closed fence gate|sleeps|
-|53|`terrain-fence`|a fence with a gap at the side|sleeps|
-|54|`terrain-one-block-step`|a step one block up and down|sleeps|
-|55|`terrain-drop`|a drop of three blocks|sleeps|
-|56|`terrain-water`|a pool two blocks deep|sleeps|
-|57|`terrain-lava`|a winding path one block wide in lava|sleeps|
-|58|`terrain-magma`|magma blocks on two thirds of the way|sleeps|
-|59|`terrain-deep-drop`|a drop of three and a half blocks, which hurts|stays, tells the player once|
-|60|`terrain-gate-over-a-drop`|a closed fence gate over a drop|stays, tells the player once|
-|61|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
-|62|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
-|63|`terrain-ice`|a winding path of packed ice, one block wide, over a deep drop|sleeps|
-|64|`terrain-broken-ice-bridge`|a floor of packed ice that goes during the walk|stops before the hole, tells the player once|
-|65|`terrain-broken-ice-bridge-ahead`|the same with the hole farther ahead, so the next search finds no way|stops sliding before the walk ends, tells the player once|
-|66|`terrain-broken-ice-bridge-fast`|a bridge from stone onto packed ice that goes as the player, with Speed II, comes onto the ice fast enough to slide into the hole|stops before the hole, tells the player once|
-|67|`terrain-gap`|a gap of five blocks|stays, tells the player once|
+|51|`terrain-door-one-block`|a closed door right beside the bed|sleeps|
+|52|`terrain-door-two-blocks`|a closed door two blocks from the bed|sleeps|
+|53|`terrain-door-three-blocks`|a closed door three blocks from the bed|sleeps|
+|54|`terrain-door-in-reach`|a closed door right in front of the player, the bed in reach behind it|sleeps|
+|55|`terrain-door-one-block-panel-inside`|a closed door whose panel is on the bed's side right beside the bed|sleeps|
+|56|`terrain-door-two-blocks-panel-inside`|a closed door whose panel is on the bed's side two blocks from the bed|sleeps|
+|57|`terrain-door-three-blocks-panel-inside`|a closed door whose panel is on the bed's side three blocks from the bed|sleeps|
+|58|`terrain-door-in-reach-panel-inside`|a closed door whose panel is on the bed's side right in front of the player, the bed in reach behind it|sleeps|
+|59|`terrain-double-door`|a closed double door|sleeps|
+|60|`terrain-door-round-the-corner`|a wall ahead with the bed in reach behind it, and a closed door round the corner|sleeps|
+|61|`terrain-iron-door`|a closed iron door, the bed in reach behind it|stays, tells the player once|
+|62|`terrain-open-door-across`|an open door whose panel is across the way|sleeps|
+|63|`terrain-gate`|a closed fence gate|sleeps|
+|64|`terrain-fence`|a fence with a gap at the side|sleeps|
+|65|`terrain-one-block-step`|a step one block up and down|sleeps|
+|66|`terrain-drop`|a drop of three blocks|sleeps|
+|67|`terrain-water`|a pool two blocks deep|sleeps|
+|68|`terrain-lava`|a winding path one block wide in lava|sleeps|
+|69|`terrain-magma`|magma blocks on two thirds of the way|sleeps|
+|70|`terrain-deep-drop`|a drop of three and a half blocks, which hurts|stays, tells the player once|
+|71|`terrain-gate-over-a-drop`|a closed fence gate over a drop|stays, tells the player once|
+|72|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
+|73|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
+|74|`terrain-ice`|a winding path of packed ice, one block wide, over a deep drop|sleeps|
+|75|`terrain-broken-ice-bridge`|a floor of packed ice that goes during the walk|stops before the hole, tells the player once|
+|76|`terrain-broken-ice-bridge-ahead`|the same with the hole farther ahead, so the next search finds no way|stops sliding before the walk ends, tells the player once|
+|77|`terrain-broken-ice-bridge-fast`|a bridge from stone onto packed ice that goes as the player, with Speed II, comes onto the ice fast enough to slide into the hole|stops before the hole, tells the player once|
+|78|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell
 ./gradlew runClientGameTest
