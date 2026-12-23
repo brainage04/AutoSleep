@@ -225,8 +225,7 @@ public final class AutoSleeper {
         final boolean waitsForMonsters = this.waitsForMonsters(world);
         final boolean arrived =
                 this.walk != null && this.walk.bed().equals(question) && this.walker.arrived();
-        if (inReach(player, bed)
-                && (waitsForMonsters || arrived || sees(player, level, bed))) {
+        if (inReach(player, bed) && (waitsForMonsters || arrived || sees(player, level, bed))) {
             this.lookAt(player, question, bed);
         } else if (waitsForMonsters) {
             this.stopWalking();

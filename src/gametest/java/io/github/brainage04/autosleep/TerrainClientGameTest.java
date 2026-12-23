@@ -261,10 +261,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
 
     /** A wall across the way with a closed door in it. */
     private static void room(final Course course, final int doorZ, final Direction facing) {
-        room(
-                course,
-                doorZ,
-                Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing));
+        room(course, doorZ, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing));
     }
 
     private static void room(final Course course, final int doorZ, final BlockState door) {
@@ -277,9 +274,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         room(
                 course,
                 1,
-                Blocks.IRON_DOOR
-                        .defaultBlockState()
-                        .setValue(DoorBlock.FACING, Direction.SOUTH));
+                Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH));
     }
 
     private void doubleDoor(final Course course) {
@@ -613,7 +608,8 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         if (turn > MAX_TURN_PER_TICK) {
             this.fail(id, "the view turned " + turn + " degrees in one tick");
         }
-        if (!this.context.computeOnClient(client -> this.facedTheBed)) {
+        // A bed in reach at the start takes a step into the doorway, not a walk.
+        if (this.bedZ == BED_Z && !this.context.computeOnClient(client -> this.facedTheBed)) {
             this.fail(id, "the view never turned to the way");
         }
     }
