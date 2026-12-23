@@ -20,6 +20,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.attribute.BedRule;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -220,13 +221,12 @@ public final class AutoSleeper {
             return;
         }
 
-        if (inReach(player, bed)) {
-            this.stopWalking();
-            if (!usesHeldItem(player)) {
-                BedLook.lookAt(player, Vec3.atCenterOf(bed));
-                this.aim = new Aim(question, bed);
-            }
-        } else if (this.notSafe != null && this.notSafe.night().inWorld(world)) {
+        final boolean waitsForMonsters =
+                this.notSafe != null && this.notSafe.night().inWorld(world);
+        if (inReach(player, bed)
+                && (waitsForMonsters || this.walker.arrived() || sees(player, level, bed))) {
+            this.lookAt(player, question, bed);
+        } else if (waitsForMonsters) {
             this.stopWalking();
         } else {
             this.walkTo(minecraft, player, question, bed);
@@ -418,6 +418,29 @@ public final class AutoSleeper {
                 && player.isWithinBlockInteractionRange(bed, 0.0D);
     }
 
+    /** Whether no block, such as a closed door, stands between the player's eyes and the bed. */
+    private static boolean sees(
+            final LocalPlayer player, final ClientLevel level, final BlockPos bed) {
+        final BlockHitResult hit =
+                level.clip(
+                                new ClipContext(
+                                        player.getEyePosition(),
+                                        Vec3.atCenterOf(bed),
+                                        ClipContext.Block.OUTLINE,
+                                        ClipContext.Fluid.NONE,
+                                        player));
+        return sameBed(level, hit.getBlockPos(), bed);
+    }
+
+    /** Ends a walk and looks at the bed, to use it on the next tick. */
+    private void lookAt(final LocalPlayer player, final Question bed, final BlockPos target) {
+        this.stopWalking();
+        if (!usesHeldItem(player)) {
+            BedLook.lookAt(player, Vec3.atCenterOf(target));
+            this.aim = new Aim(bed, target);
+        }
+    }
+
     /** Starts a walk, or finds the path again each second of one: the world may have changed. */
     private void walkTo(
             final Minecraft minecraft,
@@ -435,6 +458,10 @@ public final class AutoSleeper {
         }
         if (!this.walker.findPath(player, target)) {
             if (this.walk != null && this.walker.brake(player)) {
+                return;
+            }
+            if (inReach(player, target)) {
+                this.lookAt(player, bed, target);
                 return;
             }
             this.stopWalking();
