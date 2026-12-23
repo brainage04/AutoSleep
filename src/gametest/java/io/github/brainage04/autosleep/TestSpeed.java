@@ -28,9 +28,10 @@ public final class TestSpeed {
 
     private static volatile boolean fast;
     private static long lastRealMillis = Util.getMillis();
-    private static long gameMillis = lastRealMillis;
 
-    /** Software rendering takes about 40 ms for the world, longer than a fast tick. */
+    /** Game time in 1/20 ms, so that no frame rounds its share away. */
+    private static long gameTime = lastRealMillis * SharedConstants.TICKS_PER_SECOND;
+
     private static final long WORLD_DRAW_INTERVAL_MILLIS = 200L;
 
     private static boolean gameLoopFrame;
@@ -57,9 +58,8 @@ public final class TestSpeed {
                         && chunksInViewLoaded(client);
         final long elapsed = realMillis - lastRealMillis;
         lastRealMillis = realMillis;
-        gameMillis +=
-                fast ? elapsed * TICKS_PER_SECOND / SharedConstants.TICKS_PER_SECOND : elapsed;
-        return gameMillis;
+        gameTime += elapsed * (fast ? TICKS_PER_SECOND : SharedConstants.TICKS_PER_SECOND);
+        return gameTime / SharedConstants.TICKS_PER_SECOND;
     }
 
     private static boolean chunksInViewLoaded(final Minecraft client) {
