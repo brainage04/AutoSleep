@@ -61,9 +61,15 @@ loom {
 
 	runs {
 		matching { it.name == "clientGameTest" }.configureEach {
-			programArgs "--width", "1920", "--height", "1080"
+			def testTicksPerSecond = providers.gradleProperty("autosleepTestTicksPerSecond")
+			// Software rendering of a film-sized window is slower than a fast tick.
+			if (testTicksPerSecond.present) {
+				programArgs "--width", "640", "--height", "360"
+			} else {
+				programArgs "--width", "1920", "--height", "1080"
+			}
 			vmArg "-Ddevauth.enabled=false"
-			vmArg "-Dautosleep.testTicksPerSecond=" + providers.gradleProperty("autosleepTestTicksPerSecond").getOrElse("20")
+			vmArg "-Dautosleep.testTicksPerSecond=" + testTicksPerSecond.getOrElse("20")
 			vmArg "-Dautosleep.requireNvidia=" + (providers.gradleProperty("autosleepRequireNvidia").getOrElse("false"))
 		}
 	}
