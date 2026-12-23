@@ -423,12 +423,12 @@ public final class AutoSleeper {
             final LocalPlayer player, final ClientLevel level, final BlockPos bed) {
         final BlockHitResult hit =
                 level.clip(
-                                new ClipContext(
-                                        player.getEyePosition(),
-                                        Vec3.atCenterOf(bed),
-                                        ClipContext.Block.OUTLINE,
-                                        ClipContext.Fluid.NONE,
-                                        player));
+                        new ClipContext(
+                                player.getEyePosition(),
+                                Vec3.atCenterOf(bed),
+                                ClipContext.Block.OUTLINE,
+                                ClipContext.Fluid.NONE,
+                                player));
         return sameBed(level, hit.getBlockPos(), bed);
     }
 

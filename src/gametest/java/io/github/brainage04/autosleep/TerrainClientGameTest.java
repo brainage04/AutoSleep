@@ -47,6 +47,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
 
     /** The bed's foot is two blocks from the player at the start. */
     private static final int BED_IN_REACH_Z = 3;
+
     private static final int CLEAR_RADIUS = 26;
     private static final int CLEAR_DOWN = 9;
     private static final int CLEAR_UP = 9;
@@ -152,9 +153,21 @@ public class TerrainClientGameTest implements FabricClientGameTest {
             this.reaches("ladder-up", "a ladder up to the bed", 4, this::ladderUp);
             this.reaches("ladder-down", "a ladder down to the bed", -5, this::ladderDown);
             this.reaches("door", "a closed door", 0, this::door);
-            this.reaches("door-two-blocks", "a door two blocks away", 0, course -> room(course, BED_Z - 3));
-            this.reaches("door-three-blocks", "a door three blocks away", 0, course -> room(course, BED_Z - 4));
-            this.reaches("door-one-block", "a door right beside it", 0, course -> room(course, BED_Z - 2));
+            this.reaches(
+                    "door-two-blocks",
+                    "a door two blocks away",
+                    0,
+                    course -> room(course, BED_Z - 3));
+            this.reaches(
+                    "door-three-blocks",
+                    "a door three blocks away",
+                    0,
+                    course -> room(course, BED_Z - 4));
+            this.reaches(
+                    "door-one-block",
+                    "a door right beside it",
+                    0,
+                    course -> room(course, BED_Z - 2));
             this.reaches("double-door", "a double door", 0, this::doubleDoor);
             this.reaches("door-round-the-corner", "a door round the corner", 0, this::sideDoor);
             this.bedZ = BED_IN_REACH_Z;
