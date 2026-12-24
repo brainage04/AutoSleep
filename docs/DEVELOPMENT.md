@@ -79,54 +79,56 @@ Each of those steps starts its night from a day, because a player woken at night
 |33|`monster-bed-broken`|the same, the first bed is broken after the first refusal|sleeps in the other bed|
 |34|`bed-in-a-pit`|the nearest bed at the bottom of a 6-block shaft, a water bucket in hand, an open bed farther away|no water ever in the shaft, full health, tells the player once that it found no way to the first bed, sleeps in the open bed|
 |35|`walk-never-arrives`|the nearest bed in a room whose door the server keeps shut, an open bed farther away|gives the room bed up after 30 s, tells the player once, sleeps in the open bed|
-|36|`walk-switches-beds`|a bed 12 blocks away, and a nearer bed beside the path once the walk starts|sleeps in the nearer bed|
-|37|`moving-ends-the-walk`|two beds out of reach, the player holds a movement key during the walk to the nearer one, and taps it on the second night|tells the player once each night, no walk and no use for the rest of it, sleeps the third night|
-|38|`moving-at-nightfall`|a bed out of reach, the player holds a movement key as night falls|no walk and no message while the key is down, then walks and sleeps|
-|39|`screen-open`|a bed in reach, the inventory open|no turn and no use while it is open, sleeps once it is closed|
-|40|`spectator`|a bed in reach, the player in spectator mode|no turn and no use, sleeps once back in survival|
-|41|`spectator-during-the-walk`|the player changes to spectator mode during the walk|flies freely, sleeps once back in survival|
-|42|`walk-paused`|singleplayer, a bed out of reach, the pause menu open for 31 s during the walk|no message, sleeps in that bed once the menu is closed|
-|43|`walk-paused-overlay`|the same, the game paused for 31 s under an overlay with no screen, as during a resource reload|no message, sleeps in that bed once the overlay is gone|
-|44|`turn-paused-overlay`|singleplayer, midnight, a bed out of the search range, and while an overlay pauses the game the player is moved into reach of it|no turn and no use while paused, sleeps once the overlay is gone|
-|45|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
-|46|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
+|36|`door-refused-at-first`|a bed in reach behind a closed door that the server keeps shut for a moment|tries the door again, sleeps in the bed|
+|37|`door-refused`|a bed in reach behind a closed door that the server keeps shut, an open bed farther away|3 uses of the door, tells the player once, sleeps in the open bed|
+|38|`walk-switches-beds`|a bed 12 blocks away, and a nearer bed beside the path once the walk starts|sleeps in the nearer bed|
+|39|`moving-ends-the-walk`|two beds out of reach, the player holds a movement key during the walk to the nearer one, and taps it on the second night|tells the player once each night, no walk and no use for the rest of it, sleeps the third night|
+|40|`moving-at-nightfall`|a bed out of reach, the player holds a movement key as night falls|no walk and no message while the key is down, then walks and sleeps|
+|41|`screen-open`|a bed in reach, the inventory open|no turn and no use while it is open, sleeps once it is closed|
+|42|`spectator`|a bed in reach, the player in spectator mode|no turn and no use, sleeps once back in survival|
+|43|`spectator-during-the-walk`|the player changes to spectator mode during the walk|flies freely, sleeps once back in survival|
+|44|`walk-paused`|singleplayer, a bed out of reach, the pause menu open for 31 s during the walk|no message, sleeps in that bed once the menu is closed|
+|45|`walk-paused-overlay`|the same, the game paused for 31 s under an overlay with no screen, as during a resource reload|no message, sleeps in that bed once the overlay is gone|
+|46|`turn-paused-overlay`|singleplayer, midnight, a bed out of the search range, and while an overlay pauses the game the player is moved into reach of it|no turn and no use while paused, sleeps once the overlay is gone|
+|47|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
+|48|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
 
 `TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 67. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk and must also turn between ticks.
 
 |Step|Id|Between the player and the bed|Expected|
 |---|---|---|---|
-|47|`terrain-stairs`|a flight of stairs up|sleeps|
-|48|`terrain-ladder-up`|a ladder four blocks up|sleeps|
-|49|`terrain-ladder-down`|a ladder five blocks down|sleeps|
-|50|`terrain-door`|a closed door|sleeps|
-|51|`terrain-door-one-block`|a closed door right beside the bed|sleeps|
-|52|`terrain-door-two-blocks`|a closed door two blocks from the bed|sleeps|
-|53|`terrain-door-three-blocks`|a closed door three blocks from the bed|sleeps|
-|54|`terrain-door-in-reach`|a closed door right in front of the player, the bed in reach behind it|sleeps|
-|55|`terrain-door-one-block-panel-inside`|a closed door whose panel is on the bed's side right beside the bed|sleeps|
-|56|`terrain-door-two-blocks-panel-inside`|a closed door whose panel is on the bed's side two blocks from the bed|sleeps|
-|57|`terrain-door-three-blocks-panel-inside`|a closed door whose panel is on the bed's side three blocks from the bed|sleeps|
-|58|`terrain-door-in-reach-panel-inside`|a closed door whose panel is on the bed's side right in front of the player, the bed in reach behind it|sleeps|
-|59|`terrain-double-door`|a closed double door|sleeps|
-|60|`terrain-door-round-the-corner`|a wall ahead with the bed in reach behind it, and a closed door round the corner|sleeps|
-|61|`terrain-iron-door`|a closed iron door, the bed in reach behind it|stays, tells the player once|
-|62|`terrain-open-door-across`|an open door whose panel is across the way|sleeps|
-|63|`terrain-gate`|a closed fence gate|sleeps|
-|64|`terrain-fence`|a fence with a gap at the side|sleeps|
-|65|`terrain-one-block-step`|a step one block up and down|sleeps|
-|66|`terrain-drop`|a drop of three blocks|sleeps|
-|67|`terrain-water`|a pool two blocks deep|sleeps|
-|68|`terrain-lava`|a winding path one block wide in lava|sleeps|
-|69|`terrain-magma`|magma blocks on two thirds of the way|sleeps|
-|70|`terrain-deep-drop`|a drop of three and a half blocks, which hurts|stays, tells the player once|
-|71|`terrain-gate-over-a-drop`|a closed fence gate over a drop|stays, tells the player once|
-|72|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
-|73|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
-|74|`terrain-ice`|a winding path of packed ice, one block wide, over a deep drop|sleeps|
-|75|`terrain-broken-ice-bridge`|a floor of packed ice that goes during the walk|stops before the hole, tells the player once|
-|76|`terrain-broken-ice-bridge-ahead`|the same with the hole farther ahead, so the next search finds no way|stops sliding before the walk ends, tells the player once|
-|77|`terrain-broken-ice-bridge-fast`|a bridge from stone onto packed ice that goes as the player, with Speed II, comes onto the ice fast enough to slide into the hole|stops before the hole, tells the player once|
-|78|`terrain-gap`|a gap of five blocks|stays, tells the player once|
+|49|`terrain-stairs`|a flight of stairs up|sleeps|
+|50|`terrain-ladder-up`|a ladder four blocks up|sleeps|
+|51|`terrain-ladder-down`|a ladder five blocks down|sleeps|
+|52|`terrain-door`|a closed door|sleeps|
+|53|`terrain-door-one-block`|a closed door right beside the bed|sleeps|
+|54|`terrain-door-two-blocks`|a closed door two blocks from the bed|sleeps|
+|55|`terrain-door-three-blocks`|a closed door three blocks from the bed|sleeps|
+|56|`terrain-door-in-reach`|a closed door right in front of the player, the bed in reach behind it|sleeps|
+|57|`terrain-door-one-block-panel-inside`|a closed door whose panel is on the bed's side right beside the bed|sleeps|
+|58|`terrain-door-two-blocks-panel-inside`|a closed door whose panel is on the bed's side two blocks from the bed|sleeps|
+|59|`terrain-door-three-blocks-panel-inside`|a closed door whose panel is on the bed's side three blocks from the bed|sleeps|
+|60|`terrain-door-in-reach-panel-inside`|a closed door whose panel is on the bed's side right in front of the player, the bed in reach behind it|sleeps|
+|61|`terrain-double-door`|a closed double door|sleeps|
+|62|`terrain-door-round-the-corner`|a wall ahead with the bed in reach behind it, and a closed door round the corner|sleeps|
+|63|`terrain-iron-door`|a closed iron door, the bed in reach behind it|stays, tells the player once|
+|64|`terrain-open-door-across`|an open door whose panel is across the way|sleeps|
+|65|`terrain-gate`|a closed fence gate|sleeps|
+|66|`terrain-fence`|a fence with a gap at the side|sleeps|
+|67|`terrain-one-block-step`|a step one block up and down|sleeps|
+|68|`terrain-drop`|a drop of three blocks|sleeps|
+|69|`terrain-water`|a pool two blocks deep|sleeps|
+|70|`terrain-lava`|a winding path one block wide in lava|sleeps|
+|71|`terrain-magma`|magma blocks on two thirds of the way|sleeps|
+|72|`terrain-deep-drop`|a drop of three and a half blocks, which hurts|stays, tells the player once|
+|73|`terrain-gate-over-a-drop`|a closed fence gate over a drop|stays, tells the player once|
+|74|`terrain-low-safe-fall`|a drop of three blocks, with the safe fall distance attribute at 2|stays, tells the player once|
+|75|`terrain-broken-bridge`|a floor that goes during the walk|stops before the hole, tells the player once|
+|76|`terrain-ice`|a winding path of packed ice, one block wide, over a deep drop|sleeps|
+|77|`terrain-broken-ice-bridge`|a floor of packed ice that goes during the walk|stops before the hole, tells the player once|
+|78|`terrain-broken-ice-bridge-ahead`|the same with the hole farther ahead, so the next search finds no way|stops sliding before the walk ends, tells the player once|
+|79|`terrain-broken-ice-bridge-fast`|a bridge from stone onto packed ice that goes as the player, with Speed II, comes onto the ice fast enough to slide into the hole|stops before the hole, tells the player once|
+|80|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell
 ./gradlew runClientGameTest
