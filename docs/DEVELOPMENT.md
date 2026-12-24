@@ -140,6 +140,8 @@ xvfb-run -a --server-args="-screen 0 1920x1080x24" \
 ./gradlew --no-daemon runClientGameTest
 ```
 
+`-PautosleepTestTicksPerSecond=100` runs the same steps at up to 100 ticks per second in a 640x360 window, which holds the same GUI pixels. Loading a world and its chunks stays at normal speed. Leave it out for a recording.
+
 The client GameTest window is 1920x1080 at GUI scale 3, so it fills that screen with the same 640x360 GUI pixels these recordings have always shown.
 
 `scripts/record-client-gametest.sh` builds the mod, runs the unit tests and records the client GameTests the same way into `build/recording/raw.mp4` at 60 frames a second, with the client capped at 60 (`maxFps` in `build.gradle`). Record on a GPU display.
