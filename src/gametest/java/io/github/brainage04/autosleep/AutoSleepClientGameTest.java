@@ -332,9 +332,6 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     private void nightFalls() {
         this.command("time set " + TEN_TICKS_BEFORE_NIGHT);
         final int ticksToNight = this.context.waitFor(client -> client.level.isDarkOutside(), 100);
-        // The sky gets dark a few ticks around the clock's night, and the panel follows the clock.
-        this.context.waitFor(client -> DayNightCycleHud.text(client).contains("Night"), 20);
-        this.assertPanelSays("Night");
         ClientGameTestRecordingHud.log("Night fell after " + ticksToNight + " ticks of dusk");
     }
 
@@ -628,6 +625,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     }
 
     private void sleepThroughTheNight() {
+        this.assertPanelSays("Night");
         // Count from before the wake-up, so an attempt sent in the very tick the player wakes is
         // not missed.
         this.serverBedUses.set(0);
