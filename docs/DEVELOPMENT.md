@@ -58,7 +58,7 @@ A use that fails any of those, or any use while the player is out of reach of th
 
 Each of those steps starts its night from a day, because a player woken at night stays up until the next night.
 
-`SafeguardsClientGameTest` checks what the player keeps control of and what the mod does with a bed it cannot use: steps 19 to 41 on a dedicated server, steps 42 to 46 in singleplayer. Each step builds its own stage by day and then sets midnight with time stopped.
+`SafeguardsClientGameTest` checks what the player keeps control of and what the mod does with a bed it cannot use: steps 19 to 43 on a dedicated server, steps 44 to 48 in singleplayer. Each step builds its own stage by day and then sets midnight with time stopped.
 
 |Step|Id|Situation|Expected|
 |---|---|---|---|
@@ -93,7 +93,7 @@ Each of those steps starts its night from a day, because a player woken at night
 |47|`monster-wait-paused`|singleplayer, a bed in reach with a monster beside it, the pause menu open for 31 s after the first refusal, then the monster is gone|no message, sleeps in that bed|
 |48|`stay-up-paused`|singleplayer, the player leaves the bed, goes to the Nether and back, and the game is paused as the Overworld loads, before its time arrives (held back for 10 ticks of running game)|no bed use|
 
-`TerrainClientGameTest` checks the walk itself in singleplayer, steps 47 to 67. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk and must also turn between ticks.
+`TerrainClientGameTest` checks the walk itself in singleplayer, steps 49 to 80. Each course is a narrow strip in the air with the bed at its end, so a wrong step falls, burns or never arrives. The player must arrive with full health and never on fire, and the view must not turn more than 10 degrees in a tick during the walk and must also turn between ticks.
 
 |Step|Id|Between the player and the bed|Expected|
 |---|---|---|---|

@@ -261,11 +261,8 @@ public final class AutoSleeper {
                 || !sameBed(level, blockHit.getBlockPos(), aimed.target())) {
             if (hit instanceof BlockHitResult door
                     && isClosedDoor(level.getBlockState(door.getBlockPos()))
-                    && !door.getBlockPos().equals(this.openedDoor)
                     && !this.waitsForMonsters(world(minecraft))) {
-                minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, door);
-                this.openedDoor = door.getBlockPos();
-                this.cooldownTicks = MISSED_LOOK_RETRY_TICKS;
+                this.openDoor(minecraft, player, aimed.bed(), door);
                 return;
             }
             this.fail(player, aimed.bed(), 1, BED_UNUSABLE_MESSAGE);
@@ -274,6 +271,23 @@ public final class AutoSleeper {
         }
         minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, blockHit);
         this.usedBed = aimed.bed();
+    }
+
+    /** A server may refuse the door, or answer late: then each further try waits for a while. */
+    private void openDoor(
+            final Minecraft minecraft,
+            final LocalPlayer player,
+            final Question bed,
+            final BlockHitResult door) {
+        final boolean foundShutAgain = door.getBlockPos().equals(this.openedDoor);
+        if (foundShutAgain) {
+            this.fail(player, bed, 1, BED_UNUSABLE_MESSAGE);
+        }
+        this.cooldownTicks = foundShutAgain ? RETRY_INTERVAL_TICKS : MISSED_LOOK_RETRY_TICKS;
+        if (!this.givenUp(bed)) {
+            minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, door);
+            this.openedDoor = door.getBlockPos();
+        }
     }
 
     private static boolean usesHeldItem(final LocalPlayer player) {
