@@ -83,6 +83,9 @@ public final class AutoSleeper {
     /** Opened from its own doorway tonight: found shut again, it counts as a failed try. */
     private @Nullable BlockPos openedDoor;
 
+    /** Until the server has had time to answer the last use of {@link #openedDoor}. */
+    private int doorWaitTicks;
+
     private @Nullable Aim aim;
 
     private @Nullable Question usedBed;
@@ -191,6 +194,9 @@ public final class AutoSleeper {
             this.aim = null;
             return;
         }
+        if (this.doorWaitTicks > 0) {
+            this.doorWaitTicks--;
+        }
         if (this.aim != null) {
             final Aim aimed = this.aim;
             this.aim = null;
@@ -261,11 +267,8 @@ public final class AutoSleeper {
                 || !sameBed(level, blockHit.getBlockPos(), aimed.target())) {
             if (hit instanceof BlockHitResult door
                     && isClosedDoor(level.getBlockState(door.getBlockPos()))
-                    && !door.getBlockPos().equals(this.openedDoor)
                     && !this.waitsForMonsters(world(minecraft))) {
-                minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, door);
-                this.openedDoor = door.getBlockPos();
-                this.cooldownTicks = MISSED_LOOK_RETRY_TICKS;
+                this.openDoor(minecraft, player, aimed.bed(), door);
                 return;
             }
             this.fail(player, aimed.bed(), 1, BED_UNUSABLE_MESSAGE);
@@ -274,6 +277,27 @@ public final class AutoSleeper {
         }
         minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, blockHit);
         this.usedBed = aimed.bed();
+    }
+
+    private void openDoor(
+            final Minecraft minecraft,
+            final LocalPlayer player,
+            final Question bed,
+            final BlockHitResult door) {
+        if (door.getBlockPos().equals(this.openedDoor)) {
+            if (this.doorWaitTicks > 0) {
+                this.cooldownTicks = this.doorWaitTicks;
+                return;
+            }
+            this.fail(player, bed, 1, BED_UNUSABLE_MESSAGE);
+            if (this.givenUp(bed)) {
+                return;
+            }
+        }
+        minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, door);
+        this.openedDoor = door.getBlockPos();
+        this.doorWaitTicks = RETRY_INTERVAL_TICKS;
+        this.cooldownTicks = MISSED_LOOK_RETRY_TICKS;
     }
 
     private static boolean usesHeldItem(final LocalPlayer player) {
