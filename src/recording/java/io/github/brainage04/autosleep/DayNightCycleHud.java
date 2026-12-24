@@ -1,6 +1,8 @@
 package io.github.brainage04.autosleep;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.SharedConstants;
@@ -8,7 +10,9 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
+import org.apache.commons.lang3.StringUtils;
 
 public final class DayNightCycleHud {
     private static final Identifier HUD_ID =
@@ -79,6 +83,11 @@ public final class DayNightCycleHud {
         }
     }
 
+    /** What the panel says, for the GameTests. */
+    static List<String> text(final Minecraft client) {
+        return lines(client).stream().map(Line::text).toList();
+    }
+
     private static List<Line> lines(final Minecraft client) {
         if (client.level == null) {
             return List.of();
@@ -88,10 +97,10 @@ public final class DayNightCycleHud {
         final Line state;
         if (client.level.dimensionType().hasFixedTime()) {
             state = new Line("No day-night cycle", DAY_COLOR);
-        } else if (client.level.isDarkOutside()) {
-            state = new Line("Night", NIGHT_COLOR);
+        } else if (dayTime >= NIGHT_START && dayTime < NIGHT_END) {
+            state = new Line("Night" + weather(client.level), NIGHT_COLOR);
         } else {
-            state = new Line("Day", DAY_COLOR);
+            state = new Line("Day" + weather(client.level), DAY_COLOR);
         }
         return List.of(
                 new Line(
@@ -99,8 +108,25 @@ public final class DayNightCycleHud {
                         TEXT_COLOR),
                 new Line("Night starts: " + NIGHT_START, LABEL_COLOR),
                 new Line("Night ends: " + NIGHT_END, LABEL_COLOR),
-                new Line("Dimension: " + client.level.dimension().identifier(), LABEL_COLOR),
+                new Line("Dimension: " + name(client.level.dimension().identifier()), LABEL_COLOR),
                 state);
+    }
+
+    /** Rain lengthens the time for sleeping, and a thunderstorm allows it all day. */
+    private static String weather(final ClientLevel level) {
+        if (level.isThundering()) {
+            return ", thunderstorm";
+        }
+        return level.isRaining() ? ", rain" : "";
+    }
+
+    /**
+     * {@code The Nether} for {@code minecraft:the_nether}: dimensions have no name of their own.
+     */
+    private static String name(final Identifier dimension) {
+        return Arrays.stream(dimension.getPath().split("[_/]"))
+                .map(StringUtils::capitalize)
+                .collect(Collectors.joining(" "));
     }
 
     private record Line(String text, int color) {}
