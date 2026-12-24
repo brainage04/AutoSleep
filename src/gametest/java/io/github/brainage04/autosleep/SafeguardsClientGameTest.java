@@ -103,7 +103,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
     /** The server refuses every use of a door, as spawn protection or a claim plugin does. */
     private final AtomicBoolean refuseDoors = new AtomicBoolean();
 
-    private final AtomicInteger refusedDoorUses = new AtomicInteger();
+    /** The server tick of each refused use of a door. */
+    private final List<Integer> refusedDoorUses = new CopyOnWriteArrayList<>();
 
     // Read and written on the client thread only.
     private @Nullable List<BlockPos> watchedForWater;
@@ -119,7 +120,7 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                     if (!level.isClientSide()
                             && this.refuseDoors.get()
                             && state.getBlock() instanceof DoorBlock) {
-                        this.refusedDoorUses.incrementAndGet();
+                        this.refusedDoorUses.add(level.getServer().getTickCount());
                         return InteractionResult.FAIL;
                     }
                     if (state.getBlock() instanceof BedBlock) {
@@ -170,6 +171,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 this.run("monster-bed-broken", this::forgetsAMonstersBedOnceItIsGone);
                 this.run("bed-in-a-pit", this::neverUsesAWaterBucket);
                 this.run("walk-never-arrives", this::givesUpAWalkThatNeverArrives);
+                this.run("door-refused-at-first", this::opensADoorThatTheServerRefusesAtFirst);
+                this.run("door-refused", this::givesUpADoorThatTheServerRefuses);
                 this.run("walk-switches-beds", this::walksToANearerBedThatAppears);
                 this.run("moving-ends-the-walk", this::staysUpAfterThePlayerMoves);
                 this.run("moving-at-nightfall", this::waitsForAPlayerWhoMoves);
@@ -862,14 +865,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
         this.fallAsleepIn(stage.far(), SLEEP_TIMEOUT_TICKS);
     }
 
-    private void givesUpAWalkThatNeverArrives() {
-        this.day();
-        this.buildStage();
-        // A closed stone room whose oak door the server refuses to open, as spawn protection or a
-        // claim plugin does: there is a path, but the walk never arrives.
-        final BlockPos door = CENTRE;
-        final BlockPos roomBed = CENTRE.offset(0, 0, 6);
-        final BlockPos open = CENTRE.offset(12, 0, -6);
+    /** A closed stone room south of an oak door, whose panel is on the inside. */
+    private void buildRoomWithADoorAtTheCentre() {
         this.server.runOnServer(
                 minecraftServer -> {
                     final ServerLevel level = minecraftServer.overworld();
@@ -888,14 +885,88 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                                     .defaultBlockState()
                                     .setValue(DoorBlock.FACING, Direction.NORTH);
                     level.setBlock(
-                            door,
+                            CENTRE,
                             doorState.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER),
                             Block.UPDATE_CLIENTS);
                     level.setBlock(
-                            door.above(),
+                            CENTRE.above(),
                             doorState.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER),
                             Block.UPDATE_CLIENTS);
                 });
+    }
+
+    private void opensADoorThatTheServerRefusesAtFirst() {
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 2);
+        this.buildRoomWithADoorAtTheCentre();
+        this.placeBed(bed);
+        this.standAt(CENTRE.offset(0, 0, -1), 180.0F);
+        step(
+                "door-refused-at-first",
+                "Midnight, a bed in reach behind a closed door that the server keeps shut for a"
+                        + " moment",
+                "Tries the door again and sleeps in the bed");
+        this.refusedDoorUses.clear();
+        this.refuseDoors.set(true);
+        this.night();
+        this.context.waitFor(client -> !this.refusedDoorUses.isEmpty(), SLEEP_TIMEOUT_TICKS);
+        this.context.waitTicks(AutoSleeper.RETRY_INTERVAL_TICKS / 2);
+        this.refuseDoors.set(false);
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
+    }
+
+    private boolean doorUsesAreApart(final int ticks) {
+        for (int i = 1; i < this.refusedDoorUses.size(); i++) {
+            if (this.refusedDoorUses.get(i) - this.refusedDoorUses.get(i - 1) < ticks) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void givesUpADoorThatTheServerRefuses() {
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 2);
+        final BlockPos open = CENTRE.offset(12, 0, -6);
+        this.buildRoomWithADoorAtTheCentre();
+        this.placeBed(bed);
+        this.placeBed(open);
+        this.standAt(CENTRE.offset(0, 0, -1), 180.0F);
+        step(
+                "door-refused",
+                "Midnight, a bed in reach behind a closed door that the server keeps shut, an open"
+                        + " bed farther away",
+                "Tries the door "
+                        + AutoSleeper.TRIES_PER_BED
+                        + " times, says so once, then sleeps in the open bed");
+        this.modMessages.clear();
+        this.refusedDoorUses.clear();
+        this.refuseDoors.set(true);
+        this.night();
+        this.fallAsleepIn(open, SLEEP_TIMEOUT_TICKS);
+        if (this.refusedDoorUses.size() != AutoSleeper.TRIES_PER_BED
+                || !this.doorUsesAreApart(AutoSleeper.RETRY_INTERVAL_TICKS / 2)) {
+            throw new AssertionError(
+                    "Expected "
+                            + AutoSleeper.TRIES_PER_BED
+                            + " uses of the door, each at least half a second after the last, but"
+                            + " the server saw them at the ticks "
+                            + this.refusedDoorUses);
+        }
+        this.assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, bed);
+    }
+
+    private void givesUpAWalkThatNeverArrives() {
+        this.day();
+        this.buildStage();
+        // A closed stone room whose oak door the server refuses to open, as spawn protection or a
+        // claim plugin does: there is a path, but the walk never arrives.
+        final BlockPos door = CENTRE;
+        final BlockPos roomBed = CENTRE.offset(0, 0, 6);
+        final BlockPos open = CENTRE.offset(12, 0, -6);
+        this.buildRoomWithADoorAtTheCentre();
         this.placeBed(roomBed);
         this.placeBed(open);
         this.standAt(CENTRE.offset(0, 0, -6), 180.0F);
@@ -909,11 +980,11 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                         + AutoSleeper.WALK_DEADLINE_TICKS / 20
                         + " s, says so once, then sleeps in the open bed");
         this.modMessages.clear();
-        this.refusedDoorUses.set(0);
+        this.refusedDoorUses.clear();
         this.refuseDoors.set(true);
         this.night();
         this.fallAsleepIn(open, AutoSleeper.WALK_DEADLINE_TICKS + SLEEP_TIMEOUT_TICKS);
-        if (this.refusedDoorUses.get() == 0) {
+        if (this.refusedDoorUses.isEmpty()) {
             throw new AssertionError("Expected the server to refuse the door at least once.");
         }
         this.assertToldOnce(AutoSleeper.BED_UNREACHABLE_MESSAGE, roomBed);
