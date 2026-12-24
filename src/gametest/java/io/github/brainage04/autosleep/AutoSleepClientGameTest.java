@@ -314,10 +314,16 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
         this.command("weather thunder");
         this.context.waitFor(
                 client -> client.level.isThundering() && client.level.isDarkOutside(), 400);
+        this.assertPanelSays("Day, thunderstorm");
+    }
+
+    private void assertPanelSays(final String state) {
         final List<String> panel = this.context.computeOnClient(DayNightCycleHud::text);
-        if (!panel.contains("Day, thunderstorm") || !panel.contains("Dimension: Overworld")) {
+        if (!panel.contains(state) || !panel.contains("Dimension: Overworld")) {
             throw new AssertionError(
-                    "Expected the panel to name a thunderstorm by day in the Overworld, but it says "
+                    "Expected the panel to say "
+                            + state
+                            + " in the Overworld, but it says "
                             + panel);
         }
     }
@@ -326,6 +332,9 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     private void nightFalls() {
         this.command("time set " + TEN_TICKS_BEFORE_NIGHT);
         final int ticksToNight = this.context.waitFor(client -> client.level.isDarkOutside(), 100);
+        // The sky gets dark a few ticks around the clock's night, and the panel follows the clock.
+        this.context.waitFor(client -> DayNightCycleHud.text(client).contains("Night"), 20);
+        this.assertPanelSays("Night");
         ClientGameTestRecordingHud.log("Night fell after " + ticksToNight + " ticks of dusk");
     }
 
