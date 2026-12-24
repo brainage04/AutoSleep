@@ -83,6 +83,9 @@ public final class AutoSleeper {
     /** Opened from its own doorway tonight: found shut again, it counts as a failed try. */
     private @Nullable BlockPos openedDoor;
 
+    /** Until the server has had time to answer the last use of {@link #openedDoor}. */
+    private int doorWaitTicks;
+
     private @Nullable Aim aim;
 
     private @Nullable Question usedBed;
@@ -191,6 +194,9 @@ public final class AutoSleeper {
             this.aim = null;
             return;
         }
+        if (this.doorWaitTicks > 0) {
+            this.doorWaitTicks--;
+        }
         if (this.aim != null) {
             final Aim aimed = this.aim;
             this.aim = null;
@@ -273,21 +279,25 @@ public final class AutoSleeper {
         this.usedBed = aimed.bed();
     }
 
-    /** A server may refuse the door, or answer late: then each further try waits for a while. */
     private void openDoor(
             final Minecraft minecraft,
             final LocalPlayer player,
             final Question bed,
             final BlockHitResult door) {
-        final boolean foundShutAgain = door.getBlockPos().equals(this.openedDoor);
-        if (foundShutAgain) {
+        if (door.getBlockPos().equals(this.openedDoor)) {
+            if (this.doorWaitTicks > 0) {
+                this.cooldownTicks = this.doorWaitTicks;
+                return;
+            }
             this.fail(player, bed, 1, BED_UNUSABLE_MESSAGE);
+            if (this.givenUp(bed)) {
+                return;
+            }
         }
-        this.cooldownTicks = foundShutAgain ? RETRY_INTERVAL_TICKS : MISSED_LOOK_RETRY_TICKS;
-        if (!this.givenUp(bed)) {
-            minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, door);
-            this.openedDoor = door.getBlockPos();
-        }
+        minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, door);
+        this.openedDoor = door.getBlockPos();
+        this.doorWaitTicks = RETRY_INTERVAL_TICKS;
+        this.cooldownTicks = MISSED_LOOK_RETRY_TICKS;
     }
 
     private static boolean usesHeldItem(final LocalPlayer player) {
