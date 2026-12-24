@@ -159,6 +159,7 @@ tasks.register("prepareClientGameTestRun") {
 				prioritizeChunkUpdates : "0",
 				renderClouds           : '"false"',
 				renderDistance         : "5",
+				showSubtitles          : (!recordingSoundDevice.get().isEmpty()).toString(),
 				simulationDistance     : "5",
 				soundDevice            : recordingSoundDevice.get(),
 				soundCategory_master   : recordingSoundDevice.get().isEmpty() ? "0.0" : "1.0",
