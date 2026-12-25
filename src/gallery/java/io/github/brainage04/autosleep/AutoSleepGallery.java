@@ -25,7 +25,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -44,7 +43,7 @@ public final class AutoSleepGallery implements FabricClientGameTest {
     private static final int GUI_SCALE = 3;
     private static final int LOAD_TIMEOUT_TICKS = 4_000;
     private static final int WALK_TIMEOUT_TICKS = 400;
-    private static final int SETTLE_TICKS = 100;
+    private static final int SETTLE_TICKS = 200;
     private static final int SAVE_TIMEOUT_TICKS = 200;
 
     /** Late enough to sleep (12542), early enough for light in the sky. */
@@ -55,6 +54,10 @@ public final class AutoSleepGallery implements FabricClientGameTest {
     private static final int CAMP_AHEAD = 12;
     private static final int CAMP_HEIGHT = 7;
     private static final int BED_DISTANCE = 9;
+
+    /** The camera rises over the player's head, so the bed ahead stays in view. */
+    private static final float VIEW_DOWN = 28.0F;
+
     private static final double WALKED_BLOCKS = 2.5D;
 
     /** The screen darkens for 100 ticks in bed. */
@@ -90,18 +93,25 @@ public final class AutoSleepGallery implements FabricClientGameTest {
                     LOAD_TIMEOUT_TICKS);
             context.waitFor(AutoSleepGallery::hasDrawnTheView, LOAD_TIMEOUT_TICKS);
             context.runOnClient(
-                    client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+                    client -> {
+                        client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                        client.player.setXRot(VIEW_DOWN);
+                    });
             // film-setting: no monster may keep the player awake
             world.getServer().runCommand("difficulty peaceful");
             world.getServer().runCommand("weather clear");
             world.getServer().runCommand("kill @e[type=!player]");
+            // Its toast would cover the picture of the sleeping player.
+            world.getServer()
+                    .runCommand("advancement grant @a only minecraft:adventure/sleep_in_bed");
             context.waitTicks(SETTLE_TICKS);
-            world.getServer().runCommand("time set " + DUSK);
             context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+            world.getServer().runOnServer(server -> server.overworld().setDayTime(DUSK));
             context.waitFor(client -> client.player.getZ() > Z + WALKED_BLOCKS, WALK_TIMEOUT_TICKS);
             capture(context, "01-walks-you-to-bed");
             context.waitFor(client -> client.player.isSleeping(), WALK_TIMEOUT_TICKS);
             context.waitTicks(ASLEEP_TICKS);
+            context.runOnClient(client -> client.gui.getChat().clearMessages(false));
             capture(context, "02-asleep-by-itself");
         }
     }
@@ -146,9 +156,10 @@ public final class AutoSleepGallery implements FabricClientGameTest {
         level.setBlockAndUpdate(foot.south(), bed.setValue(BedBlock.PART, BedPart.HEAD));
         level.setBlockAndUpdate(foot.offset(2, 0, 1), Blocks.CRAFTING_TABLE.defaultBlockState());
         level.setBlockAndUpdate(foot.offset(2, 1, 1), Blocks.LANTERN.defaultBlockState());
-        level.setBlockAndUpdate(
-                foot.offset(3, 0, 1),
-                Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH));
+        // A chest is a present around Christmas.
+        level.setBlockAndUpdate(foot.offset(3, 0, 1), Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(foot.offset(-1, 0, 1), Blocks.LANTERN.defaultBlockState());
+        level.setBlockAndUpdate(foot.offset(3, 0, -4), Blocks.LANTERN.defaultBlockState());
         level.setBlockAndUpdate(foot.offset(-3, 0, -2), Blocks.CAMPFIRE.defaultBlockState());
 
         final ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -175,7 +186,7 @@ public final class AutoSleepGallery implements FabricClientGameTest {
         return y;
     }
 
-    /** Saves the frame on screen. The framework draws one of its own, which stays empty under Iris. */
+    /** Saves the frame on screen. The framework draws its own, which stays empty under Iris. */
     private static void capture(final ClientGameTestContext context, final String name) {
         final Path file = Path.of(System.getProperty("gallery.outputDir")).resolve(name + ".png");
         context.runOnClient(
