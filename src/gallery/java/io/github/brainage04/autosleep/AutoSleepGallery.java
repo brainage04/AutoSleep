@@ -1,13 +1,17 @@
 package io.github.brainage04.autosleep;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -41,6 +45,7 @@ public final class AutoSleepGallery implements FabricClientGameTest {
     private static final int LOAD_TIMEOUT_TICKS = 4_000;
     private static final int WALK_TIMEOUT_TICKS = 400;
     private static final int SETTLE_TICKS = 100;
+    private static final int SAVE_TIMEOUT_TICKS = 200;
 
     /** Late enough to sleep (12542), early enough for light in the sky. */
     private static final long DUSK = 12_700L;
@@ -170,10 +175,21 @@ public final class AutoSleepGallery implements FabricClientGameTest {
         return y;
     }
 
+    /** Saves the frame on screen. The framework draws one of its own, which stays empty under Iris. */
     private static void capture(final ClientGameTestContext context, final String name) {
-        context.takeScreenshot(
-                TestScreenshotOptions.of(name)
-                        .disableCounterPrefix()
-                        .withDestinationDir(Path.of(System.getProperty("gallery.outputDir"))));
+        final Path file = Path.of(System.getProperty("gallery.outputDir")).resolve(name + ".png");
+        context.runOnClient(
+                client ->
+                        Screenshot.takeScreenshot(
+                                client.getMainRenderTarget(), image -> write(image, file)));
+        context.waitFor(client -> Files.exists(file), SAVE_TIMEOUT_TICKS);
+    }
+
+    private static void write(final NativeImage image, final Path file) {
+        try (image) {
+            image.writeToFile(file);
+        } catch (final IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 }
