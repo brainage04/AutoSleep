@@ -7,20 +7,24 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.lwjgl.opengl.GL11;
 
@@ -34,7 +38,7 @@ public final class AutoSleepGallery implements FabricClientGameTest {
 
     private static final int RENDER_DISTANCE = 24;
     private static final int GUI_SCALE = 3;
-    private static final int LOAD_TIMEOUT_TICKS = 12_000;
+    private static final int LOAD_TIMEOUT_TICKS = 4_000;
     private static final int WALK_TIMEOUT_TICKS = 400;
     private static final int SETTLE_TICKS = 100;
 
@@ -79,7 +83,7 @@ public final class AutoSleepGallery implements FabricClientGameTest {
             context.waitFor(
                     client -> client.player.blockPosition().equals(new BlockPos(X, y, Z)),
                     LOAD_TIMEOUT_TICKS);
-            world.getClientWorld().waitForChunksRender(LOAD_TIMEOUT_TICKS);
+            context.waitFor(AutoSleepGallery::hasDrawnTheView, LOAD_TIMEOUT_TICKS);
             context.runOnClient(
                     client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             // film-setting: no monster may keep the player awake
@@ -95,6 +99,23 @@ public final class AutoSleepGallery implements FabricClientGameTest {
             context.waitTicks(ASLEEP_TICKS);
             capture(context, "02-asleep-by-itself");
         }
+    }
+
+    /**
+     * The framework waits for a whole square of chunks, but the server leaves its corners out at
+     * this render distance.
+     */
+    private static boolean hasDrawnTheView(final Minecraft client) {
+        final ChunkPos centre = client.player.chunkPosition();
+        for (int x = centre.x - RENDER_DISTANCE; x <= centre.x + RENDER_DISTANCE; x++) {
+            for (int z = centre.z - RENDER_DISTANCE; z <= centre.z + RENDER_DISTANCE; z++) {
+                if (ChunkTrackingView.isInViewDistance(centre.x, centre.z, RENDER_DISTANCE, x, z)
+                        && client.level.getChunk(x, z, ChunkStatus.FULL, false) == null) {
+                    return false;
+                }
+            }
+        }
+        return client.levelRenderer.hasRenderedAllSections();
     }
 
     /** Builds the camp and returns the height of its ground. */
