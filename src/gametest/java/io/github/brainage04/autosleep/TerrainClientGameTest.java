@@ -147,6 +147,9 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                         final GameRules rules = minecraftServer.overworld().getGameRules();
                         rules.set(GameRules.ADVANCE_TIME, false, minecraftServer);
                         rules.set(GameRules.ADVANCE_WEATHER, false, minecraftServer);
+                        // Lava lights the air beside a bed, and a fire at the end of a course closes
+                        // the way.
+                        rules.set(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0, minecraftServer);
                     });
             this.server.runCommand("gamemode survival @a");
             this.reaches("stairs", "a flight of stairs up to the bed", 3, this::stairs);
