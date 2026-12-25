@@ -3,6 +3,7 @@ package io.github.brainage04.autosleep;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -167,7 +168,7 @@ public final class AutoSleeper {
             if (movementKeyPressed(minecraft.options)) {
                 this.stopWalking();
                 this.stayUp = Night.of(world, level);
-                player.displayClientMessage(Component.translatable(STOPPED_MESSAGE), false);
+                tell(player, Component.translatable(STOPPED_MESSAGE));
                 return;
             }
             if (player.isPassenger()) {
@@ -311,13 +312,22 @@ public final class AutoSleeper {
         final int after = Math.min(TRIES_PER_BED, before + tries);
         this.failedTries.put(bed, after);
         if (before < TRIES_PER_BED && after == TRIES_PER_BED) {
-            tell(player, message, bed.head());
+            final BlockPos head = bed.head();
+            tell(
+                    player,
+                    Component.translatable(message, head.getX(), head.getY(), head.getZ())
+                            .withStyle(ChatFormatting.RED));
         }
     }
 
-    private static void tell(final LocalPlayer player, final String message, final BlockPos head) {
+    private static void tell(final LocalPlayer player, final Component message) {
         player.displayClientMessage(
-                Component.translatable(message, head.getX(), head.getY(), head.getZ()), false);
+                Component.empty()
+                        .append(
+                                Component.literal("[" + AutoSleep.MOD_NAME + "] ")
+                                        .withStyle(ChatFormatting.GRAY))
+                        .append(message),
+                false);
     }
 
     private boolean givenUp(final Question bed) {
