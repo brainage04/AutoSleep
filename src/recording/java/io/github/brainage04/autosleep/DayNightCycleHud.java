@@ -21,6 +21,7 @@ public final class DayNightCycleHud {
 
     /** Below the stopwatch that trim-scenarios.py draws at the top left, 16 high. */
     private static final int PANEL_TOP = SCREEN_MARGIN + 16 + SCREEN_MARGIN;
+
     private static final int PANEL_PADDING = 4;
     private static final int LINE_GAP = 2;
     private static final int BACKGROUND_COLOR = 0xA0000000;
