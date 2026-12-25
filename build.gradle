@@ -19,6 +19,10 @@ repositories {
 	mavenCentral()
 	maven { url = "https://libraries.minecraft.net" }
 	maven { url = "https://maven.fabricmc.net/" }
+	exclusiveContent {
+		forRepository { maven { url = "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
 
 	maven { url = "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1" }
 }
@@ -100,6 +104,53 @@ tasks.named(gametestSourceSet.compileJavaTaskName, JavaCompile) {
 }
 dependencies {
 	gametestRuntimeOnly files(sourceSets.recording.output)
+}
+
+// The store pictures (docs/DEVELOPMENT.md): a mod of its own, so that none of the film's overlays is loaded.
+sourceSets {
+	gallery {
+		compileClasspath = files(configurations.getByName(gametestSourceSet.compileClasspathConfigurationName), sourceSets.main.output, sourceSets.client.output)
+		runtimeClasspath = output + sourceSets.main.output + sourceSets.client.output + configurations.getByName(gametestSourceSet.runtimeClasspathConfigurationName)
+	}
+}
+def galleryRunDir = layout.buildDirectory.dir("run/gallery").get().asFile
+loom {
+	mods {
+		"autosleep-gallery" {
+			sourceSet sourceSets.gallery
+		}
+	}
+	runs {
+		gallery {
+			client()
+			name "Store Pictures"
+			source sourceSets.gallery
+			runDir galleryRunDir.absolutePath
+			programArgs "--width", "1920", "--height", "1080"
+			property "fabric.client.gametest", "true"
+			property "fabric.client.gametest.modid", "autosleep-gallery"
+			property "gallery.outputDir", layout.buildDirectory.dir("gallery").get().asFile.absolutePath
+			property "devauth.enabled", "false"
+			vmArg "-Xmx5G"
+		}
+	}
+}
+if (providers.gradleProperty("shaderPack").present) {
+	def shaderPack = file(providers.gradleProperty("shaderPack").get())
+	dependencies {
+		modRuntimeOnly "maven.modrinth:iris:${project.iris_version}"
+		modRuntimeOnly "maven.modrinth:sodium:${project.sodium_version}"
+	}
+	tasks.register("prepareGallery", Copy) {
+		from shaderPack
+		into new File(galleryRunDir, "shaderpacks")
+		doLast {
+			def config = new File(galleryRunDir, "config")
+			config.mkdirs()
+			new File(config, "iris.properties").text = "enableShaders=true\nshaderPack=${shaderPack.name}\n"
+		}
+	}
+	tasks.matching { it.name == "runGallery" }.configureEach { dependsOn "prepareGallery" }
 }
 
 VanillaIdentityCheck.register(project)

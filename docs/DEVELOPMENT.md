@@ -166,3 +166,12 @@ nomad-heavy --host server2 --mem 10G --lock "$PWD/.gametest.lock" \
 nomad-heavy --mem 8G --lock "$PWD/.gametest.lock" --checkout "$PWD" -- \
   xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew --no-daemon runClientGameTest
 ```
+
+## Store pictures
+
+`src/gallery` takes the store pictures with Iris and Complementary, in a mod of its own. It needs an NVIDIA card and `scripts/gallery-headless` of MinecraftModConventions beside this repo, and writes to `build/gallery`:
+
+```shell
+../MinecraftModConventions/scripts/gallery-headless --server-egl gamescope \
+./gradlew --no-daemon runGallery -PshaderPack=/path/to/ComplementaryUnbound_r5.10.1.zip
+```

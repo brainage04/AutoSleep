@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "autosleep-gallery",
+	"version": "1.0.0",
+	"name": "AutoSleep Gallery",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"io.github.brainage04.autosleep.AutoSleepGallery"
+		]
+	}
+}
