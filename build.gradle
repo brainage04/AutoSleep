@@ -140,6 +140,10 @@ if (providers.gradleProperty("shaderPack").present) {
 	dependencies {
 		modRuntimeOnly "maven.modrinth:iris:${project.iris_version}"
 		modRuntimeOnly "maven.modrinth:sodium:${project.sodium_version}"
+		// Iris carries these inside its JAR, which Loom does not unpack for a development run.
+		gametestRuntimeOnly "org.anarres:jcpp:1.4.14"
+		gametestRuntimeOnly "io.github.douira:glsl-transformer:3.0.0-pre3"
+		gametestRuntimeOnly "org.antlr:antlr4-runtime:4.13.1"
 	}
 	tasks.register("prepareGallery", Copy) {
 		from shaderPack
