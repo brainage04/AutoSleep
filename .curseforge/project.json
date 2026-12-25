@@ -1,0 +1,14 @@
+{
+  "gallery": [
+    {
+      "path": "gallery/01-walks-you-to-bed.jpg",
+      "title": "Walks you to your bed at night",
+      "description": "Walks you to your bed at night"
+    },
+    {
+      "path": "gallery/02-asleep-by-itself.jpg",
+      "title": "Sleeps by itself",
+      "description": "Sleeps by itself"
+    }
+  ]
+}
