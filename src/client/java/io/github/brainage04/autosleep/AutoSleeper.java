@@ -189,7 +189,7 @@ public final class AutoSleeper {
                 && counts(minecraft, EnumClock.WORLD)
                 && ++this.notSafeTicks > NOT_SAFE_GIVE_UP_TICKS) {
             this.notSafe = this.notSafe.givenUpNow();
-            tell(player, BED_NOT_SAFE_MESSAGE, this.notSafe.head());
+            tellGivenUp(player, BED_NOT_SAFE_MESSAGE, this.notSafe.head());
         }
         if (!playerCanAct) {
             this.aim = null;
@@ -312,12 +312,16 @@ public final class AutoSleeper {
         final int after = Math.min(TRIES_PER_BED, before + tries);
         this.failedTries.put(bed, after);
         if (before < TRIES_PER_BED && after == TRIES_PER_BED) {
-            final BlockPos head = bed.head();
-            tell(
-                    player,
-                    Component.translatable(message, head.getX(), head.getY(), head.getZ())
-                            .withStyle(ChatFormatting.RED));
+            tellGivenUp(player, message, bed.head());
         }
+    }
+
+    private static void tellGivenUp(
+            final LocalPlayer player, final String message, final BlockPos head) {
+        tell(
+                player,
+                Component.translatable(message, head.getX(), head.getY(), head.getZ())
+                        .withStyle(ChatFormatting.RED));
     }
 
     private static void tell(final LocalPlayer player, final Component message) {
