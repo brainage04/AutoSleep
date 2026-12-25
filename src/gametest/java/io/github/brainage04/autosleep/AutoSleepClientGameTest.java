@@ -406,17 +406,6 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
         step(id, title, expected);
     }
 
-<<<<<<< HEAD
-=======
-    /** The sky is dark enough to sleep in a storm by day, and the panel once called that night. */
-    private void assertPanelNamesADaytimeStorm() {
-        this.command("time set day");
-        this.command("weather thunder");
-        this.context.waitFor(
-                client -> client.level.isThundering() && client.level.isDarkOutside(), 400);
-        this.assertPanelSays("Day, thunderstorm");
-    }
-
     private void assertPanelSays(final String state) {
         final List<String> panel = this.context.computeOnClient(DayNightCycleHud::text);
         if (!panel.contains(state) || !panel.contains("Dimension: Overworld")) {
@@ -428,7 +417,6 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
         }
     }
 
->>>>>>> origin/fix/look-audit
     /** Dusk, ten ticks before night, then waits until the client sees night. */
     private void nightFalls() {
         this.command("time set " + TEN_TICKS_BEFORE_NIGHT);
