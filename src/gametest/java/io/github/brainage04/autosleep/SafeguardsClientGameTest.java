@@ -138,9 +138,11 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 });
         ClientReceiveMessageEvents.GAME.register(
                 (message, overlay) -> {
-                    if (message.getContents() instanceof TranslatableContents translatable
-                            && translatable.getKey().startsWith(AutoSleep.MOD_ID + ".")) {
-                        this.modMessages.add(translatable);
+                    for (final Component part : message.getSiblings()) {
+                        if (part.getContents() instanceof TranslatableContents translatable
+                                && translatable.getKey().startsWith(AutoSleep.MOD_ID + ".")) {
+                            this.modMessages.add(translatable);
+                        }
                     }
                 });
         ClientTickEvents.END_CLIENT_TICK.register(this::watch);

@@ -2,6 +2,7 @@ package io.github.brainage04.autosleep;
 
 import static io.github.brainage04.autosleep.ClientGameTestRecordingHud.step;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -244,6 +245,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
                     this.redBed, "when the red bed is nearest", WALK_AND_SLEEP_TIMEOUT_TICKS);
             this.sleepThroughTheNight();
             Showcase.hold(context);
+            this.assertPanelNamesADaytimeStorm();
         }
     }
 
@@ -304,6 +306,26 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
         this.clientBedUses.set(0);
         Showcase.clearChat(this.context);
         step(id, title, expected);
+    }
+
+    /** The sky is dark enough to sleep in a storm by day, and the panel once called that night. */
+    private void assertPanelNamesADaytimeStorm() {
+        this.command("time set day");
+        this.command("weather thunder");
+        this.context.waitFor(
+                client -> client.level.isThundering() && client.level.isDarkOutside(), 400);
+        this.assertPanelSays("Day, thunderstorm");
+    }
+
+    private void assertPanelSays(final String state) {
+        final List<String> panel = this.context.computeOnClient(DayNightCycleHud::text);
+        if (!panel.contains(state) || !panel.contains("Dimension: Overworld")) {
+            throw new AssertionError(
+                    "Expected the panel to say "
+                            + state
+                            + " in the Overworld, but it says "
+                            + panel);
+        }
     }
 
     /** Dusk, ten ticks before night, then waits until the client sees night. */
@@ -603,6 +625,7 @@ public class AutoSleepClientGameTest implements FabricClientGameTest {
     }
 
     private void sleepThroughTheNight() {
+        this.assertPanelSays("Night");
         // Count from before the wake-up, so an attempt sent in the very tick the player wakes is
         // not missed.
         this.serverBedUses.set(0);
