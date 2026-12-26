@@ -27,6 +27,10 @@ from pathlib import Path
 MARKER = re.compile(r"\[CLIENT_GAMETEST_RECORDER\] (\d{13}) (.*)$")
 LEAD = 0.10
 FADE_SECONDS = 0.03
+# In GUI pixels. DayNightCycleHud keeps the place of the stopwatch at the top left free.
+CLOCK_MARGIN = 5
+# The film ends in the rain and thunder of its last clip.
+FILM_END_FADE_SECONDS = 0.8
 LOUDNESS_TARGET = -20.0
 TRUE_PEAK_CEILING = -2.0
 QUIET_AT_CUT_DB = -45.0
@@ -105,10 +109,11 @@ def build_graph(cuts: list[tuple[str, float, float, str, str]], audio_input: int
         length = end - start
         parts.append(f"[0:v]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[v{index}]")
         if audio_input is not None:
+            fade = FILM_END_FADE_SECONDS if index == len(cuts) - 1 else FADE_SECONDS
             parts.append(
                 f"[{audio_input}:a]atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS,"
                 f"afade=t=in:st=0:d={FADE_SECONDS},"
-                f"afade=t=out:st={max(length - FADE_SECONDS, 0.0):.3f}:d={FADE_SECONDS}[a{index}]")
+                f"afade=t=out:st={max(length - fade, 0.0):.3f}:d={fade}[a{index}]")
             joined.append(f"[v{index}][a{index}]")
         else:
             joined.append(f"[v{index}]")
@@ -173,11 +178,11 @@ def main() -> None:
     print(f"total {total:.2f}s")
 
     if args.audio:
-        for step_id, start, end, _, _ in cuts:
+        for index, (step_id, start, end, _, _) in enumerate(cuts):
             before = peak_db(args.audio_file, start - 0.12, 0.12)
             after = peak_db(args.audio_file, end + 0.02, 0.12)
             print(f"{step_id}: audio either side of the cut {before:.1f} dBFS / {after:.1f} dBFS")
-            if before > QUIET_AT_CUT_DB or after > QUIET_AT_CUT_DB:
+            if before > QUIET_AT_CUT_DB or after > QUIET_AT_CUT_DB and index < len(cuts) - 1:
                 sys.exit(f"{step_id} would cut through a sound; move its boundaries to a quiet moment")
 
     if args.dry_run:
@@ -189,7 +194,7 @@ def main() -> None:
         inputs += ["-i", args.audio_file]
         audio_input = 1
     sys.path.insert(0, str(Path(args.conventions) / "scripts"))
-    from film_clock import CLOCK_MARGIN, clock_picture, clock_scale, clock_text, video_height_and_rate
+    from film_clock import clock_picture, clock_scale, clock_text, video_height_and_rate
     height, rate = video_height_and_rate(Path(args.raw))
     scale = clock_scale(height)
     clock_width, clock_height, _ = clock_picture(clock_text(Fraction(0)), scale)
