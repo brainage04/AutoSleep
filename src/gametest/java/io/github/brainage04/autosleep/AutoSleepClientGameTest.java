@@ -3,6 +3,7 @@ package io.github.brainage04.autosleep;
 import static io.github.brainage04.autosleep.ClientGameTestRecordingHud.step;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
