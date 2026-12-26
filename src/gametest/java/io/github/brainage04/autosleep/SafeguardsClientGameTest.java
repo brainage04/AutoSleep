@@ -531,16 +531,21 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 "Midnight falls while the player holds a movement key, a bed out of reach",
                 "No walk and no message while the key is down, then walks and sleeps");
         this.modMessages.clear();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
         // Sneaking stays on the ground: in the air no walk starts anyway.
         this.context.getInput().holdKey(options -> options.keyShift);
         this.night();
         this.context.waitTicks(WATCH_TICKS);
         final boolean walking =
                 this.context.computeOnClient(client -> client.player.input instanceof BedWalker);
+        final BlockPos at = this.context.computeOnClient(client -> client.player.blockPosition());
         this.context.getInput().releaseKey(options -> options.keyShift);
-        if (walking) {
+        if (walking || !at.equals(CENTRE)) {
             throw new AssertionError("Expected no walk while the player holds a movement key.");
         }
+        this.assertNoBedUse("while the player holds a movement key");
+        this.assertNoMessage();
         this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
         this.assertNoMessage();
     }
