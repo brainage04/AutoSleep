@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -124,9 +125,11 @@ public class TerrainClientGameTest implements FabricClientGameTest {
         this.context = context;
         ClientReceiveMessageEvents.GAME.register(
                 (message, overlay) -> {
-                    if (message.getContents() instanceof TranslatableContents translatable
-                            && translatable.getKey().startsWith(AutoSleep.MOD_ID + ".")) {
-                        this.modMessages.add(translatable);
+                    for (final Component part : message.getSiblings()) {
+                        if (part.getContents() instanceof TranslatableContents translatable
+                                && translatable.getKey().startsWith(AutoSleep.MOD_ID + ".")) {
+                            this.modMessages.add(translatable);
+                        }
                     }
                 });
         ClientTickEvents.END_CLIENT_TICK.register(this::watch);
@@ -147,8 +150,7 @@ public class TerrainClientGameTest implements FabricClientGameTest {
                         final GameRules rules = minecraftServer.overworld().getGameRules();
                         rules.set(GameRules.ADVANCE_TIME, false, minecraftServer);
                         rules.set(GameRules.ADVANCE_WEATHER, false, minecraftServer);
-                        // Lava lights the air beside a bed, and a fire at the end of a course closes
-                        // the way.
+                        // Lava lights the air beside a bed, and a fire at the end closes the way.
                         rules.set(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0, minecraftServer);
                     });
             this.server.runCommand("gamemode survival @a");
