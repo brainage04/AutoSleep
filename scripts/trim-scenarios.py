@@ -21,10 +21,16 @@ import json
 import re
 import subprocess
 import sys
+from fractions import Fraction
+from pathlib import Path
 
 MARKER = re.compile(r"\[CLIENT_GAMETEST_RECORDER\] (\d{13}) (.*)$")
 LEAD = 0.10
 FADE_SECONDS = 0.03
+# In GUI pixels. DayNightCycleHud keeps the place of the stopwatch at the top left free.
+CLOCK_MARGIN = 5
+# The film ends in the rain and thunder of its last clip.
+FILM_END_FADE_SECONDS = 0.8
 LOUDNESS_TARGET = -20.0
 TRUE_PEAK_CEILING = -2.0
 QUIET_AT_CUT_DB = -45.0
@@ -44,14 +50,23 @@ SEGMENTS = [
     Segment("1. out-of-reach", ("Asleep in the red bed",), 0.9,
             "Day, the red bed 4.5 blocks away: nothing happens. Night falls: it walks to the bed at once and sleeps."),
     Segment("2. in-reach", ("The bed was used",), 1.6,
-            "Day, the red bed in reach beside the crosshair: nothing happens. Night falls: it looks at the bed and"
-            " uses it in one tick."),
+            "Day, the red bed in reach beside the crosshair: nothing happens. Night falls: it turns to the bed and"
+            " uses it without walking."),
     Segment("3. nearest-bed-blue", ("Asleep in the blue bed",), 0.9,
             "Day, two beds in view, the blue one nearer: nothing happens. Night falls: it walks to the blue bed and"
             " sleeps."),
     Segment("4. nearest-bed-red", ("Asleep in the red bed",), 0.9,
             "Day, the same two beds, the red one nearer: nothing happens. Night falls: it walks to the red bed and"
             " sleeps."),
+    Segment("5. house", ("Asleep in the green bed",), 0.9,
+            "Day, a green bed in a small bedroom behind a door: nothing happens. Night falls: it climbs the stairs, opens"
+            " the door and sleeps."),
+    Segment("6. you-first", ("Awake for",), -3.5,
+            "Night falls and it starts to walk. You press a movement key: it stops and leaves you up tonight."),
+    Segment("7. stay-up", ("Awake for",), -3.5,
+            "Night falls and it puts you to bed. You leave the bed: it leaves you up until tomorrow."),
+    Segment("8. thunderstorm", ("Asleep in the red bed",), 0.9,
+            "Day and clear: nothing happens. A thunderstorm comes: it walks to the bed and sleeps."),
 ]
 
 
@@ -94,10 +109,11 @@ def build_graph(cuts: list[tuple[str, float, float, str, str]], audio_input: int
         length = end - start
         parts.append(f"[0:v]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[v{index}]")
         if audio_input is not None:
+            fade = FILM_END_FADE_SECONDS if index == len(cuts) - 1 else FADE_SECONDS
             parts.append(
                 f"[{audio_input}:a]atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS,"
                 f"afade=t=in:st=0:d={FADE_SECONDS},"
-                f"afade=t=out:st={max(length - FADE_SECONDS, 0.0):.3f}:d={FADE_SECONDS}[a{index}]")
+                f"afade=t=out:st={max(length - fade, 0.0):.3f}:d={fade}[a{index}]")
             joined.append(f"[v{index}][a{index}]")
         else:
             joined.append(f"[v{index}]")
@@ -131,6 +147,8 @@ def main() -> None:
     parser.add_argument("--audio", action="store_true", help="cut the game sound along with the video")
     parser.add_argument("--audio-file", default="raw-audio.wav",
                         help="the game sound recorded beside the raw video, as 32-bit float")
+    parser.add_argument("--conventions", required=True,
+                        help="a MinecraftModConventions checkout, whose scripts/film_clock.py draws the stopwatch")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -160,11 +178,11 @@ def main() -> None:
     print(f"total {total:.2f}s")
 
     if args.audio:
-        for step_id, start, end, _, _ in cuts:
+        for index, (step_id, start, end, _, _) in enumerate(cuts):
             before = peak_db(args.audio_file, start - 0.12, 0.12)
             after = peak_db(args.audio_file, end + 0.02, 0.12)
             print(f"{step_id}: audio either side of the cut {before:.1f} dBFS / {after:.1f} dBFS")
-            if before > QUIET_AT_CUT_DB or after > QUIET_AT_CUT_DB:
+            if before > QUIET_AT_CUT_DB or after > QUIET_AT_CUT_DB and index < len(cuts) - 1:
                 sys.exit(f"{step_id} would cut through a sound; move its boundaries to a quiet moment")
 
     if args.dry_run:
@@ -175,7 +193,16 @@ def main() -> None:
     if args.audio:
         inputs += ["-i", args.audio_file]
         audio_input = 1
-    command = ["ffmpeg", "-y", "-loglevel", "error"] + inputs
+    sys.path.insert(0, str(Path(args.conventions) / "scripts"))
+    from film_clock import clock_picture, clock_scale, clock_text, video_height_and_rate
+    height, rate = video_height_and_rate(Path(args.raw))
+    scale = clock_scale(height)
+    clock_width, clock_height, _ = clock_picture(clock_text(Fraction(0)), scale)
+    margin = CLOCK_MARGIN * scale
+    clock_input = 2 if args.audio else 1
+    clock = f"[film][{clock_input}:v]overlay={margin}:{margin}:eof_action=repeat[v]"
+    command = ["ffmpeg", "-y", "-loglevel", "error"] + inputs + [
+        "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{clock_width}x{clock_height}", "-r", str(rate), "-i", "-"]
     graph, joined = build_graph(cuts, audio_input)
     if args.audio:
         measured = measure_loudness(inputs, graph, joined, len(cuts))
@@ -186,14 +213,20 @@ def main() -> None:
         gain = min(LOUDNESS_TARGET - input_i, TRUE_PEAK_CEILING - input_tp)
         print(f"measured loudness {input_i} LUFS, true peak {input_tp} dBFS: gain {gain:+.2f} dB, giving"
               f" {input_i + gain:.1f} LUFS and a true peak of {input_tp + gain:.1f} dBFS")
-        filters = f"{graph};{joined}concat=n={len(cuts)}:v=1:a=1[v][plain];[plain]volume={gain:.2f}dB[aout]"
+        filters = f"{graph};{joined}concat=n={len(cuts)}:v=1:a=1[film][plain];{clock};[plain]volume={gain:.2f}dB[aout]"
         command += ["-filter_complex", filters, "-map", "[v]", "-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]
     else:
-        filters = f"{graph};{joined}concat=n={len(cuts)}:v=1:a=0[v]"
+        filters = f"{graph};{joined}concat=n={len(cuts)}:v=1:a=0[film];{clock}"
         command += ["-filter_complex", filters, "-map", "[v]"]
     command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", args.out]
-    subprocess.run(command, check=True)
+    frames = round(sum(end - start for _, start, end, _, _ in cuts) * rate)
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
+        for frame in range(frames):
+            encoder.stdin.write(clock_picture(clock_text(frame / rate), scale)[2])
+        encoder.stdin.close()
+        if encoder.wait() != 0:
+            sys.exit(f"ffmpeg could not join the clips: exit {encoder.returncode}")
 
     segments = []
     for segment, (step_id, start, end, begin_text, _) in zip(SEGMENTS, cuts):

@@ -43,7 +43,7 @@ if [ -n "${AUDIO_SINK:-}" ]; then
 	watcher=$!
 fi
 
-gradle_args=(-PautosleepGuiScale="${AUTOSLEEP_GUI_SCALE:-3}")
+gradle_args=(-PautosleepGuiScale="${AUTOSLEEP_GUI_SCALE:-3}" -PautosleepShowcase=true)
 if [ -n "${AUTOSLEEP_SOUND_DEVICE:-}" ]; then
 	gradle_args+=(-PautosleepSoundDevice="$AUTOSLEEP_SOUND_DEVICE")
 fi

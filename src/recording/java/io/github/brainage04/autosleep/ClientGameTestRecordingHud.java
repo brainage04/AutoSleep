@@ -1,6 +1,5 @@
 package io.github.brainage04.autosleep;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -24,15 +23,10 @@ public final class ClientGameTestRecordingHud {
     private static final int PANEL_PADDING = 4;
     private static final int LINE_GAP = 2;
     private static final int MAX_WIDTH = 360;
-    private static final int MAX_LOG_LINES = 6;
     private static final int BACKGROUND_COLOR = 0xA0000000;
     private static final int HEADER_COLOR = 0xFF55FFFF;
-    private static final int LABEL_COLOR = 0xFFAAAAAA;
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final int SUBTITLE_COLOR = 0xFF90EE90;
-    private static final int LOG_COLOR = 0xFFFFD54F;
-    private static final Object LOG_LOCK = new Object();
-    private static final ArrayDeque<String> LOG_LINES = new ArrayDeque<>(MAX_LOG_LINES);
     private static volatile Step currentStep;
     private static int stepNumber;
 
@@ -59,9 +53,7 @@ public final class ClientGameTestRecordingHud {
     }
 
     private static void showStep(final String id, final String title, final String subtitle) {
-        final Step step = new Step(clean(id), clean(title), clean(subtitle));
-        currentStep = step;
-        addLogLine(step.id() + " - " + step.title());
+        currentStep = new Step(clean(id), clean(title), clean(subtitle));
     }
 
     public static void log(final String message) {
@@ -73,16 +65,6 @@ public final class ClientGameTestRecordingHud {
         // starts at ffmpeg-start.
         System.out.println(
                 "[CLIENT_GAMETEST_RECORDER] " + System.currentTimeMillis() + " - " + cleaned);
-        addLogLine(cleaned);
-    }
-
-    private static void addLogLine(final String message) {
-        synchronized (LOG_LOCK) {
-            while (LOG_LINES.size() >= MAX_LOG_LINES) {
-                LOG_LINES.removeFirst();
-            }
-            LOG_LINES.addLast(message);
-        }
     }
 
     private static void render(final GuiGraphics graphics, final DeltaTracker deltaTracker) {
@@ -132,22 +114,16 @@ public final class ClientGameTestRecordingHud {
 
     private static List<HudLine> lines() {
         final ArrayList<HudLine> lines = new ArrayList<>();
-        lines.add(new HudLine("GameTest Recording", HEADER_COLOR));
+        lines.add(new HudLine("Feature showcase", HEADER_COLOR));
 
         final Step step = currentStep;
         if (step != null) {
-            lines.add(new HudLine("Scenario: " + step.id(), LABEL_COLOR));
             lines.add(new HudLine(step.title(), TITLE_COLOR));
             if (!step.subtitle().isBlank()) {
                 lines.add(new HudLine(step.subtitle(), SUBTITLE_COLOR));
             }
         }
 
-        synchronized (LOG_LOCK) {
-            for (String log : LOG_LINES) {
-                lines.add(new HudLine("› " + log, LOG_COLOR));
-            }
-        }
         return lines;
     }
 

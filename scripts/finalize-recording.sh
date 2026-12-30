@@ -2,6 +2,8 @@
 set -uo pipefail
 
 : "${AUTOSLEEP_RECORDINGS:?set AUTOSLEEP_RECORDINGS to the folder for the video and sidecar}"
+: "${AUTOSLEEP_CONVENTIONS:?set AUTOSLEEP_CONVENTIONS to a MinecraftModConventions checkout, for its stopwatch}"
+conventions=$(realpath "$AUTOSLEEP_CONVENTIONS")
 recordings=$(realpath "$AUTOSLEEP_RECORDINGS")
 tag=${1:?usage: finalize-recording.sh OUT_TAG JOB_PEAK_MEMORY}
 peak=${2:?usage: finalize-recording.sh OUT_TAG JOB_PEAK_MEMORY}
@@ -10,7 +12,7 @@ video="$recordings/autosleep-$(date +%Y%m%d)-$tag.mp4"
 cd build/recording || exit 1
 
 python3 ../../scripts/trim-scenarios.py --raw raw.mp4 --log recorder-lines.txt --start ffmpeg-start \
-	--audio --audio-file raw-audio.wav --out "$video" | tee "trim-$tag.txt" || exit 1
+	--audio --audio-file raw-audio.wav --conventions "$conventions" --out "$video" | tee "trim-$tag.txt" || exit 1
 sed -n '/^{/,$p' "trim-$tag.txt" > "segments-$tag.json"
 
 renderer=$(sed -n 's/.* - OpenGL: //p' recorder-lines.txt | head -1)
@@ -23,12 +25,11 @@ python3 ../../scripts/make-sidecar.py --video "$video" --segments "segments-$tag
 	--out "${video%.mp4}.json" --host "${AUTOSLEEP_HOST:-$(hostname)}" --peak "$peak" --renderer "$renderer" \
 	--commit "$(git -C ../.. rev-parse --short HEAD)" --audio \
 	--raw "$(pwd)/raw.mp4" --ask A-0384 --ask A-0383 \
-	--note "Cut from the recorded client GameTest run with scripts/trim-scenarios.py on the [CLIENT_GAMETEST_RECORDER] epoch-millis lines: 0.10 s after each step marker, and 0.9 s (1.6 s in the in-reach scenario) after the marker that ends the step." \
-	--note "Each scenario is one setup filmed in one shot: about two seconds by day, where the mod does nothing, then nightfall on the same setup, where it acts at once." \
+	--note "One uninterrupted shot per scenario, cut on the client GameTest log markers by scripts/trim-scenarios.py. The two manual interruptions keep the first part of the five-second check for no further bed use." \
+	--note "The walking scenes show one second of daylight, then dusk or the onset of a thunderstorm. The client checks singleplayer bed rules with the integrated server before moving." \
 	--note "The scene is a saved structure, src/gametest/resources/data/autosleep_test/structure/bedroom.nbt: an oak plank floor with the red and the blue bed. It is loaded before the first scenario, and the player is placed before each step marker, so no setup is on camera." \
 	--note "Sound: the game's own mix, played into a private PulseAudio null sink at unity gain and recorded from its monitor as 32-bit float (raw-audio.wav), then raised by one linear gain toward -20 LUFS, stopping where the true peak reaches -2 dBFS before the AAC encode. Nothing compresses or limits it." \
-	--note "Vanilla plays no sound when a bed is used, so the in-reach scene is silent; the walks carry the footsteps on the plank floor." \
-	--note "Every cut is faded 30 ms in and out, and each boundary was measured to fall in a quiet moment, so no footstep is chopped." \
+	--note "The audio fades for 30 ms at cuts and for 0.8 seconds at the end of the storm." \
 	--note "The 13 bed-rule and dimension steps are not in this showcase; they are in autosleep-client-gametest-bedrule.mp4 (9 Nov 2026)." || exit 1
 
 echo "=== audio ==="

@@ -10,6 +10,25 @@ public final class AutoSleepRecordingClient implements ClientModInitializer {
     public void onInitializeClient() {
         ClientGameTestRecordingHud.register();
         DayNightCycleHud.register();
+        if (Boolean.getBoolean("autosleep.showcase")) {
+            ClientTickEvents.END_CLIENT_TICK.register(
+                    client -> {
+                        final var player = client.player;
+                        if (player != null && player.input instanceof BedWalker) {
+                            ClientGameTestRecordingHud.log(
+                                    "Walking tick="
+                                            + player.tickCount
+                                            + " position="
+                                            + player.position()
+                                            + " yaw="
+                                            + player.getYRot()
+                                            + " pitch="
+                                            + player.getXRot()
+                                            + " collision="
+                                            + player.horizontalCollision);
+                        }
+                    });
+        }
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
                     client.getToastManager().clear();

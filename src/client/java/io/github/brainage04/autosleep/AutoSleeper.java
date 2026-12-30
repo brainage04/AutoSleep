@@ -100,6 +100,7 @@ public final class AutoSleeper {
     private volatile @Nullable ServerAnswer serverAnswer;
 
     private @Nullable Question lastQuestion;
+    private boolean awaitingPermission;
 
     public void tick(final Minecraft minecraft) {
         final LocalPlayer player = minecraft.player;
@@ -177,8 +178,9 @@ public final class AutoSleeper {
                 this.stopWalking();
                 this.fail(player, current.bed(), TRIES_PER_BED, BED_UNREACHABLE_MESSAGE);
                 this.cooldownTicks = 0;
-            } else if (!this.walker.steer(minecraft, player)
-                    || this.walker.arrived() && inReach(player, current.target())) {
+            } else if (inReach(player, current.target())
+                            && (this.walker.arrived() || sees(player, level, current.target()))
+                    || !this.walker.steer(minecraft, player)) {
                 this.cooldownTicks = 0;
             }
         }
@@ -203,6 +205,17 @@ public final class AutoSleeper {
             this.aim = null;
             this.use(minecraft, player, level, aimed);
             return;
+        }
+        // A singleplayer rule check is asynchronous. Act on its reply instead of walking
+        // past a reachable bed or spending a full retry interval waiting for the first step.
+        if (this.awaitingPermission) {
+            final ServerAnswer answer = this.serverAnswer;
+            if (answer != null && answer.question() == this.lastQuestion) {
+                this.awaitingPermission = false;
+                if (answer.maySleep()) {
+                    this.cooldownTicks = 0;
+                }
+            }
         }
         if (this.cooldownTicks > 0) {
             this.cooldownTicks--;
@@ -365,6 +378,7 @@ public final class AutoSleeper {
         this.usedBed = null;
         this.lastQuestion = null;
         this.serverAnswer = null;
+        this.awaitingPermission = false;
     }
 
     private static boolean sameBed(
@@ -381,10 +395,12 @@ public final class AutoSleeper {
             @Nullable final ServerAnswer previousAnswer) {
         this.lastQuestion = question;
         server.execute(() -> this.serverAnswer = askServer(server, question));
-        return previousAnswer != null
-                && previousAnswer.question() == previousQuestion
-                && question.equals(previousQuestion)
-                && previousAnswer.maySleep();
+        final boolean answered =
+                previousAnswer != null
+                        && previousAnswer.question() == previousQuestion
+                        && question.equals(previousQuestion);
+        this.awaitingPermission = !answered;
+        return answered && previousAnswer.maySleep();
     }
 
     private static ServerAnswer askServer(final IntegratedServer server, final Question question) {

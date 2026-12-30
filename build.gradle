@@ -70,6 +70,7 @@ loom {
 				programArgs "--width", "1920", "--height", "1080"
 			}
 			vmArg "-Ddevauth.enabled=false"
+			vmArg "-Dautosleep.showcase=" + providers.gradleProperty("autosleepShowcase").getOrElse("false")
 			vmArg "-Dautosleep.requireNvidia=" + (providers.gradleProperty("autosleepRequireNvidia").getOrElse("false"))
 		}
 	}
@@ -108,6 +109,16 @@ WorldHeightCheck.register(project)
 DeprecatedGameTestApiCheck.register(project)
 
 tasks.named("processGametestResources") {
+	def showcase = providers.gradleProperty("autosleepShowcase").map { it.toBoolean() }.getOrElse(false)
+	inputs.property "showcase", showcase
+	if (showcase) {
+		doLast {
+			def metadata = destinationDir.toPath().resolve("fabric.mod.json").toFile()
+			def mod = new groovy.json.JsonSlurper().parse(metadata)
+			mod.entrypoints["fabric-client-gametest"] = ["io.github.brainage04.autosleep.AutoSleepClientGameTest"]
+			metadata.text = groovy.json.JsonOutput.toJson(mod)
+		}
+	}
 	inputs.property "mod_id", project.property("mod_id")
 	inputs.property "mod_version", project.version
 	inputs.property "mod_name", project.property("mod_name")
@@ -175,6 +186,10 @@ tasks.register("prepareClientGameTestRun") {
 
 tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	dependsOn(tasks.named("prepareClientGameTestRun"))
+	if (providers.gradleProperty("autosleepShowcase").getOrElse("false").toBoolean()) {
+		// The capture script owns DISPLAY. A second Xvfb would leave the recording black.
+		useXvfb.set(false)
+	}
 }
 // END CLIENT GAMETEST RUN SETUP
 

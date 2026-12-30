@@ -142,8 +142,8 @@ final class BedWalker extends ClientInput {
 
         if (this.doorCooldown > 0) {
             this.doorCooldown--;
-        } else if (player.horizontalCollision
-                && walk
+        } else if (walk
+                && (player.horizontalCollision || node.type == PathType.WALKABLE_DOOR)
                 && this.useDoorAhead(minecraft, player, way)) {
             return true;
         }
@@ -328,17 +328,32 @@ final class BedWalker extends ClientInput {
                         && !(state.getBlock() instanceof FenceGateBlock)) {
             return false;
         }
+        final BlockPos lower = door.getBlockPos();
+        final boolean wooden = DoorBlock.isWoodenDoor(state);
+        if (state.getValue(DoorBlock.OPEN) && !player.horizontalCollision) {
+            return false;
+        }
+        // At close range the near edge can enter the crosshair halfway through a turn.
+        // Finish facing the doorway before opening it and handing the view over to bed use.
         final Vec3 eye = player.getEyePosition();
-        this.view.tick(
-                player,
-                BedLook.yawTo(eye, door.getLocation()),
-                BedLook.pitchTo(eye, door.getLocation()));
-        if (player.raycastHitResult(1.0F, player) instanceof BlockHitResult seen
+        final float yaw = BedLook.yawTo(eye, door.getLocation());
+        if (Mth.degreesDifferenceAbs(player.getYRot(), yaw) <= ViewTurn.MAX_DEGREES_PER_TICK
+                && player.raycastHitResult(1.0F, player) instanceof BlockHitResult seen
                 && seen.getType() == HitResult.Type.BLOCK
-                && seen.getBlockPos().equals(door.getBlockPos())) {
+                && (seen.getBlockPos().equals(lower)
+                        || wooden
+                                && seen.getBlockPos().equals(lower.above())
+                                && player.level()
+                                        .getBlockState(seen.getBlockPos())
+                                        .is(state.getBlock()))) {
             minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, seen);
             this.doorCooldown = DOOR_RETRY_TICKS;
+            return true;
         }
+        // Either half opens a door. Keep the aim at eye level instead of looking down
+        // at the bottom panel just as the player reaches it.
+        final Vec3 target = wooden ? door.getLocation().add(0.0D, 1.0D, 0.0D) : door.getLocation();
+        this.view.tick(player, yaw, BedLook.pitchTo(eye, target));
         return true;
     }
 
