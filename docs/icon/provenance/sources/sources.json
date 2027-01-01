@@ -1,6 +1,6 @@
 {
   "1.21.11": {
-    "jar": "/home/thomas/.local/share/PrismLauncher/libraries/com/mojang/minecraft/1.21.11/minecraft-1.21.11-client.jar",
+    "jar": "<prism-launcher>/libraries/com/mojang/minecraft/1.21.11/minecraft-1.21.11-client.jar",
     "jar_sha256": "1473c9489ac50fda3c435049a76a70d61a10b8610db27f5ba9d8756b686cd3bd",
     "files": {
       "red_bed_entity.png": {
@@ -26,7 +26,7 @@
     }
   },
   "1.8.9": {
-    "jar": "/home/thomas/.local/share/PrismLauncher/libraries/com/mojang/minecraft/1.8.9/minecraft-1.8.9-client.jar",
+    "jar": "<prism-launcher>/libraries/com/mojang/minecraft/1.8.9/minecraft-1.8.9-client.jar",
     "jar_sha256": "14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7de59120595d298",
     "files": {
       "bed_item_1.8.9.png": {
