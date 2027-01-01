@@ -1,0 +1,218 @@
+import io.github.brainage04.minecraftmodconventions.gradle.quality.DeprecatedGameTestApiCheck
+import io.github.brainage04.minecraftmodconventions.gradle.quality.VanillaIdentityCheck
+import io.github.brainage04.minecraftmodconventions.gradle.quality.VanillaTagIdentitiesCheck
+import io.github.brainage04.minecraftmodconventions.gradle.quality.WorldHeightCheck
+
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'io.github.brainage04.java-quality-conventions' version "${minecraftmodconventions_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	mavenCentral()
+	maven { url = "https://libraries.minecraft.net" }
+	maven { url = "https://maven.fabricmc.net/" }
+
+	maven { url = "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1" }
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+
+	modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:1.2.2")
+}
+
+processResources {
+	inputs.property "mod_id", project.property("mod_id")
+	inputs.property "mod_version", project.version
+	inputs.property "mod_name", project.property("mod_name")
+	inputs.property "minecraft_version", project.property("minecraft_version")
+
+	filesMatching("fabric.mod.json") {
+	expand([
+				"mod_id": inputs.properties.mod_id,
+				"mod_version": inputs.properties.mod_version,
+				"mod_name": inputs.properties.mod_name,
+				"minecraft_version": inputs.properties.minecraft_version,
+		])
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		autosleep {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+
+	runs {
+		matching { it.name == "clientGameTest" }.configureEach {
+			def testTicksPerSecond = providers.gradleProperty("autosleepTestTicksPerSecond")
+			// Software rendering of a film-sized window is slower than a fast tick.
+			if (testTicksPerSecond.present) {
+				programArgs "--width", "640", "--height", "360"
+				vmArg "-Dautosleep.testTicksPerSecond=" + testTicksPerSecond.get()
+			} else {
+				programArgs "--width", "1920", "--height", "1080"
+			}
+			vmArg "-Ddevauth.enabled=false"
+			vmArg "-Dautosleep.showcase=" + providers.gradleProperty("autosleepShowcase").getOrElse("false")
+			vmArg "-Dautosleep.requireNvidia=" + (providers.gradleProperty("autosleepRequireNvidia").getOrElse("false"))
+		}
+	}
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "${project.mod_id}-gametest"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+def gametestSourceSet = sourceSets.gametest
+sourceSets {
+	recording {
+		compileClasspath = files(configurations.getByName(gametestSourceSet.compileClasspathConfigurationName), gametestSourceSet.compileClasspath)
+	}
+}
+loom.mods.named("${project.mod_id}-gametest") {
+	sourceSet sourceSets.recording
+}
+tasks.named(gametestSourceSet.compileJavaTaskName, JavaCompile) {
+	classpath += files(sourceSets.recording.java.classesDirectory)
+	dependsOn(tasks.named(sourceSets.recording.classesTaskName))
+}
+dependencies {
+	gametestRuntimeOnly files(sourceSets.recording.output)
+}
+
+VanillaIdentityCheck.register(project)
+VanillaTagIdentitiesCheck.register(project, loom.namedMinecraftJars)
+WorldHeightCheck.register(project)
+DeprecatedGameTestApiCheck.register(project)
+
+tasks.named("processGametestResources") {
+	def showcase = providers.gradleProperty("autosleepShowcase").map { it.toBoolean() }.getOrElse(false)
+	inputs.property "showcase", showcase
+	if (showcase) {
+		doLast {
+			def metadata = destinationDir.toPath().resolve("fabric.mod.json").toFile()
+			def mod = new groovy.json.JsonSlurper().parse(metadata)
+			mod.entrypoints["fabric-client-gametest"] = ["io.github.brainage04.autosleep.AutoSleepClientGameTest"]
+			metadata.text = groovy.json.JsonOutput.toJson(mod)
+		}
+	}
+	inputs.property "mod_id", project.property("mod_id")
+	inputs.property "mod_version", project.version
+	inputs.property "mod_name", project.property("mod_name")
+
+	filesMatching("fabric.mod.json") {
+		expand([
+				"mod_id": inputs.properties.mod_id,
+				"mod_version": inputs.properties.mod_version,
+				"mod_name": inputs.properties.mod_name,
+		])
+	}
+}
+
+def clientGameTestRunDir = layout.buildDirectory.dir("run/clientGameTest")
+def recordingGuiScale = providers.gradleProperty("autosleepGuiScale").orElse("3")
+def recordingSoundDevice = providers.gradleProperty("autosleepSoundDevice").orElse("")
+
+// BEGIN CLIENT GAMETEST RUN SETUP
+tasks.register("prepareClientGameTestRun") {
+	def optionsFile = clientGameTestRunDir.map { it.file("options.txt") }
+
+	outputs.file(optionsFile)
+	mustRunAfter(tasks.named("deleteGameTestRunDir"))
+	inputs.property("guiScale", recordingGuiScale)
+	inputs.property("soundDevice", recordingSoundDevice)
+
+	doLast {
+		def settings = [
+				version              : "4671",
+				ao                   : "false",
+				autoJump             : "false",
+				biomeBlendRadius     : "0",
+				chunkSectionFadeInTime : "0.0",
+				enableVsync            : "false",
+				entityDistanceScaling  : "0.5",
+				entityShadows          : "false",
+				fullscreen             : "false",
+				graphicsPreset         : '"fast"',
+				guiScale               : recordingGuiScale.get(),
+				improvedTransparency   : "false",
+				joinedFirstServer      : "true",
+				maxAnisotropyBit       : "1",
+				maxFps                 : "30",
+				menuBackgroundBlurriness: "0",
+				mipmapLevels           : "0",
+				narrator               : "0",
+				narratorHotkey         : "false",
+				particles              : "2",
+				prioritizeChunkUpdates : "0",
+				renderClouds           : '"false"',
+				renderDistance         : "5",
+				simulationDistance     : "5",
+				soundDevice            : recordingSoundDevice.get(),
+				soundCategory_master   : recordingSoundDevice.get().isEmpty() ? "0.0" : "1.0",
+				soundCategory_music    : "0.0",
+				toggleSprint           : "true",
+				weatherRadius         : "5"
+		]
+		def file = optionsFile.get().asFile
+
+		file.parentFile.mkdirs()
+		file.text = settings.collect { key, value -> "${key}:${value}" }.join(System.lineSeparator()) + System.lineSeparator()
+	}
+}
+
+tasks.matching { it.name == "runClientGameTest" }.configureEach {
+	dependsOn(tasks.named("prepareClientGameTestRun"))
+	if (providers.gradleProperty("autosleepShowcase").getOrElse("false").toBoolean()) {
+		// The capture script owns DISPLAY. A second Xvfb would leave the recording black.
+		useXvfb.set(false)
+	}
+}
+// END CLIENT GAMETEST RUN SETUP
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+	inputs.property "archivesName", project.base.archivesName
+
+	from(files("LICENSE")) {
+		rename { "${it}_${inputs.properties.archivesName}"}
+	}
+}
+
+test {
+	useJUnitPlatform()
+	systemProperty "fabric.side", "client"
+}

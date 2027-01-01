@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}-gametest",
+	"version": "${mod_version}",
+	"name": "${mod_name} Game Tests",
+	"icon": "assets/autosleep/icon.png",
+	"environment": "client",
+	"mixins": [
+		"autosleep-gametest.mixins.json"
+	],
+	"entrypoints": {
+		"client": [
+			"io.github.brainage04.autosleep.AutoSleepRecordingClient"
+		],
+		"fabric-client-gametest": [
+			"io.github.brainage04.autosleep.AutoSleepClientGameTest",
+			"io.github.brainage04.autosleep.BedRuleClientGameTest",
+			"io.github.brainage04.autosleep.SafeguardsClientGameTest",
+			"io.github.brainage04.autosleep.TerrainClientGameTest"
+		]
+	}
+}

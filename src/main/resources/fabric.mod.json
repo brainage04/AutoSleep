@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}",
+	"version": "${mod_version}",
+	"name": "${mod_name}",
+	"description": "Walks you to the nearest bed and puts you to sleep when the game allows it",
+	"authors": [
+		"brainage04"
+	],
+	"contact": {
+		"homepage": "https://github.com/brainage04/AutoSleep",
+		"sources": "https://github.com/brainage04/AutoSleep",
+		"issues": "https://github.com/brainage04/AutoSleep/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/autosleep/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"io.github.brainage04.autosleep.AutoSleepClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

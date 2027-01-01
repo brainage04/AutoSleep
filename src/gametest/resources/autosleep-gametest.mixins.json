@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "io.github.brainage04.autosleep.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"IClientLevelAccessor",
+		"ClientPacketListenerMixin",
+		"FastTestLevelRendererMixin",
+		"FastTestMinecraftMixin",
+		"FastTestMinecraftServerMixin",
+		"NetworkSynchronizerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
