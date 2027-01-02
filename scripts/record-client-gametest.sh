@@ -57,7 +57,6 @@ if ! flock -n 9; then
 	echo "The X display ${display} is already recording: not starting a second take." >&2
 	exit 1
 fi
-lock_fd=9
 export DISPLAY="$display"
 gradle_args=(-PautosleepGuiScale="$AUTOSLEEP_GUI_SCALE" -PautosleepRequireNvidia=true)
 echo "Screen: GPU display ${display}, renderer must be ${expected_renderer}"
