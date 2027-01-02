@@ -44,7 +44,6 @@ if [ "$display" = ":0" ]; then
 fi
 
 audio_module=""
-lock_fd=""
 trap 'if [ -n "$audio_module" ]; then pactl unload-module "$audio_module" >/dev/null 2>&1; fi' EXIT
 
 rm -rf "$OUT" build/run/clientGameTest/logs
