@@ -64,9 +64,11 @@ public final class AutoSleeper {
 
     private int cooldownTicks;
 
-    private boolean wasSleeping;
+    private @Nullable Night sleepingNight;
 
     private @Nullable ClientLevel lastLevel;
+
+    private @Nullable LocalPlayer lastPlayer;
 
     private int levelTicks;
 
@@ -80,6 +82,8 @@ public final class AutoSleeper {
     private int notSafeTicks;
 
     private final Map<Question, Integer> failedTries = new HashMap<>();
+
+    private @Nullable Object failedWorld;
 
     /** Opened from its own doorway tonight: found shut again, it counts as a failed try. */
     private @Nullable BlockPos openedDoor;
@@ -105,30 +109,41 @@ public final class AutoSleeper {
     public void tick(final Minecraft minecraft) {
         final LocalPlayer player = minecraft.player;
         final ClientLevel level = minecraft.level;
-        final boolean sleeping = player != null && player.isSleeping();
-        if (this.wasSleeping && !sleeping && player != null && level != null) {
-            this.stayUp = Night.of(world(minecraft), level);
-        }
-        this.wasSleeping = sleeping;
-        if (level != this.lastLevel) {
-            this.lastLevel = level;
-            this.levelTicks = 0;
+        @Nullable final Object world = world(minecraft);
+        final boolean levelChanged = level != this.lastLevel;
+        if (levelChanged || player != this.lastPlayer) {
+            if (levelChanged) {
+                this.levelTicks = 0;
+            }
             this.stopWalking();
+            this.lastLevel = level;
+            this.lastPlayer = player;
+            this.cooldownTicks = 0;
+            this.sleepingNight = null;
+            this.clearTransient();
         } else if (counts(minecraft, EnumClock.WORLD)) {
             this.levelTicks++;
         }
 
+        final boolean sleeping = player != null && player.isSleeping();
+        if (this.sleepingNight != null && !sleeping && player != null && level != null) {
+            this.stayUp = nightToStayUpAfterWake(this.sleepingNight, world, dayOf(level));
+        }
+        if (!sleeping || level == null) {
+            this.sleepingNight = null;
+        } else if (this.sleepingNight == null) {
+            this.sleepingNight = Night.of(world, level);
+        }
+
         if (player == null || level == null || minecraft.gameMode == null) {
             this.stopWalking();
-            this.startNewNight();
+            this.clearTransient();
             this.maySleepHere = false;
             return;
         }
         if (sleeping) {
             this.stopWalking();
-            this.lastQuestion = null;
-            this.aim = null;
-            this.usedBed = null;
+            this.clearTransient();
             return;
         }
 
@@ -137,8 +152,16 @@ public final class AutoSleeper {
                 server != null
                         ? clientRuleAllows(level, player.blockPosition())
                         : remoteServerAllows(level, player.blockPosition());
-        @Nullable final Object world = world(minecraft);
+        if (!Objects.equals(world, this.failedWorld)) {
+            this.failedTries.clear();
+            this.failedWorld = world;
+        }
         if (this.levelTicks > TIME_SYNC_TICKS) {
+            if (!this.failedTries.isEmpty()) {
+                this.failedTries
+                        .keySet()
+                        .removeIf(bed -> bed.night().isOver(world, level, allowedNow));
+            }
             if (this.stayUp != null && this.stayUp.isOver(world, level, allowedNow)) {
                 this.stayUp = null;
             }
@@ -148,7 +171,7 @@ public final class AutoSleeper {
         }
         if (!allowedNow) {
             this.stopWalking();
-            this.startNewNight();
+            this.clearTransient();
             this.maySleepHere = false;
             return;
         }
@@ -232,12 +255,13 @@ public final class AutoSleeper {
         this.lastQuestion = null;
         this.serverAnswer = null;
 
-        final BlockPos bed = this.findNearestBed(world, level, player);
+        final Night night = Night.of(world, level);
+        final BlockPos bed = this.findNearestBed(world, level, player, night);
         if (bed == null) {
             this.stopWalking();
             return;
         }
-        final Question question = new Question(level, bedHead(level, bed));
+        final Question question = new Question(night, bedHead(level, bed));
         if (server != null
                 && !this.integratedServerAllows(
                         server, question, previousQuestion, previousAnswer)) {
@@ -258,7 +282,9 @@ public final class AutoSleeper {
     }
 
     public void frame(final Minecraft minecraft) {
-        if (this.walk != null && minecraft.player != null) {
+        if (this.walk != null
+                && minecraft.player == this.lastPlayer
+                && minecraft.level == this.lastLevel) {
             this.walker.frame(
                     minecraft.player,
                     minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
@@ -357,11 +383,7 @@ public final class AutoSleeper {
                 && this.usedBed != null
                 && notSafeMessage != null
                 && message.getContents().equals(notSafeMessage.getContents())) {
-            final NotSafe refused =
-                    new NotSafe(
-                            Night.of(world(Minecraft.getInstance()), this.usedBed.level()),
-                            this.usedBed.head(),
-                            false);
+            final NotSafe refused = new NotSafe(this.usedBed.night(), this.usedBed.head(), false);
             if (this.notSafe == null || !this.notSafe.isBed(refused)) {
                 this.notSafe = refused;
                 this.notSafeTicks = 0;
@@ -371,14 +393,24 @@ public final class AutoSleeper {
         }
     }
 
-    private void startNewNight() {
+    private void clearTransient() {
         this.openedDoor = null;
-        this.failedTries.clear();
+        this.doorWaitTicks = 0;
         this.aim = null;
         this.usedBed = null;
         this.lastQuestion = null;
         this.serverAnswer = null;
         this.awaitingPermission = false;
+    }
+
+    /** The night whose wake leaves the player up, or null when the new day has already arrived. */
+    static @Nullable Night nightToStayUpAfterWake(
+            @Nullable final Night slept,
+            @Nullable final Object currentWorld,
+            final long currentDay) {
+        return slept != null && slept.inWorld(currentWorld) && slept.day() == currentDay
+                ? slept
+                : null;
     }
 
     private static boolean sameBed(
@@ -405,7 +437,7 @@ public final class AutoSleeper {
 
     private static ServerAnswer askServer(final IntegratedServer server, final Question question) {
         final ServerLevel level =
-                server.isSameThread() ? server.getLevel(question.level().dimension()) : null;
+                server.isSameThread() ? server.getLevel(question.night().dimension()) : null;
         boolean maySleep = false;
         if (level != null) {
             final BedRule rule =
@@ -448,7 +480,10 @@ public final class AutoSleeper {
     }
 
     private @Nullable BlockPos findNearestBed(
-            @Nullable final Object world, final ClientLevel level, final LocalPlayer player) {
+            @Nullable final Object world,
+            final ClientLevel level,
+            final LocalPlayer player,
+            final Night night) {
         final BlockPos origin = player.blockPosition();
         BlockPos nearest = null;
         double nearestDistance = Double.MAX_VALUE;
@@ -469,7 +504,7 @@ public final class AutoSleeper {
                 continue;
             }
             final BlockPos head = bedHead(level, pos);
-            if (!this.givenUp(new Question(level, head))
+            if (!this.givenUp(new Question(night, head))
                     && (this.notSafe == null || this.notSafe.allows(world, level, head))) {
                 nearest = pos.immutable();
                 nearestDistance = distance;
@@ -559,7 +594,7 @@ public final class AutoSleeper {
 
     private void stopWalking() {
         if (this.walk != null) {
-            this.walker.stop(Minecraft.getInstance().player);
+            this.walker.stop(this.lastPlayer);
             this.walk = null;
         }
     }
@@ -600,7 +635,7 @@ public final class AutoSleeper {
         }
     }
 
-    private record Question(ClientLevel level, BlockPos head) {}
+    private record Question(Night night, BlockPos head) {}
 
     private record ServerAnswer(Question question, boolean maySleep) {}
 
@@ -608,7 +643,7 @@ public final class AutoSleeper {
 
     private record Walk(Question bed, BlockPos target) {}
 
-    private record Night(@Nullable Object world, ResourceKey<Level> dimension, long day) {
+    record Night(@Nullable Object world, ResourceKey<Level> dimension, long day) {
         static Night of(@Nullable final Object world, final ClientLevel level) {
             return new Night(world, level.dimension(), dayOf(level));
         }
@@ -618,24 +653,34 @@ public final class AutoSleeper {
         }
 
         boolean inDimension(@Nullable final Object currentWorld, final ClientLevel level) {
-            return this.inWorld(currentWorld) && level.dimension().equals(this.dimension);
+            return this.inDimension(currentWorld, level.dimension());
+        }
+
+        boolean inDimension(
+                @Nullable final Object currentWorld, final ResourceKey<Level> dimension) {
+            return this.inWorld(currentWorld) && dimension.equals(this.dimension);
         }
 
         boolean isOver(
                 @Nullable final Object currentWorld,
                 final ClientLevel level,
                 final boolean allowedNow) {
+            return this.isOver(currentWorld, level.dimension(), dayOf(level), allowedNow);
+        }
+
+        boolean isOver(
+                @Nullable final Object currentWorld,
+                final ResourceKey<Level> dimension,
+                final long currentDay,
+                final boolean allowedNow) {
             return this.inWorld(currentWorld)
-                    && (dayOf(level) != this.day
-                            || level.dimension().equals(this.dimension) && !allowedNow);
+                    && (currentDay != this.day || dimension.equals(this.dimension) && !allowedNow);
         }
     }
 
-    private record NotSafe(Night night, BlockPos head, boolean givenUp) {
+    record NotSafe(Night night, BlockPos head, boolean givenUp) {
         boolean isBed(final NotSafe other) {
-            return Objects.equals(this.night.world(), other.night().world())
-                    && this.night.dimension().equals(other.night().dimension())
-                    && this.head.equals(other.head());
+            return this.night.equals(other.night()) && this.head.equals(other.head());
         }
 
         NotSafe givenUpNow() {
@@ -646,9 +691,16 @@ public final class AutoSleeper {
                 @Nullable final Object currentWorld,
                 final ClientLevel level,
                 final BlockPos bedHead) {
+            return this.allows(currentWorld, level.dimension(), bedHead);
+        }
+
+        boolean allows(
+                @Nullable final Object currentWorld,
+                final ResourceKey<Level> dimension,
+                final BlockPos bedHead) {
             return !this.night.inWorld(currentWorld)
                     || !this.givenUp
-                            && this.night.inDimension(currentWorld, level)
+                            && this.night.inDimension(currentWorld, dimension)
                             && this.head.equals(bedHead);
         }
     }
