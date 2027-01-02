@@ -165,6 +165,8 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                 this.run("bed-under-the-floor", this::givesUpABedTheCrosshairCannotReach);
                 this.run("crosshair-short-of-the-bed", this::neverUsesABedTheCrosshairFallsShortOf);
                 this.run("server-refuses-the-bed", this::givesUpABedTheServerRefuses);
+                this.run(
+                        "bed-given-up-across-dimensions", this::keepsToABedGivenUpAcrossADimension);
                 this.run("monsters-nearby", this::keepsToABedWithMonstersNearby);
                 this.run("monster-stays", this::givesUpABedAMonsterNeverLeaves);
                 this.run("monster-walk-away", this::neverWalksBackToAMonstersBed);
@@ -680,6 +682,57 @@ public class SafeguardsClientGameTest implements FabricClientGameTest {
                             + uses);
         }
         this.assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, refused);
+    }
+
+    private void keepsToABedGivenUpAcrossADimension() {
+        this.day();
+        this.buildStage();
+        final BlockPos bed = CENTRE.offset(0, 0, 3);
+        this.placeBed(bed);
+        this.standAt(CENTRE, 180.0F);
+        step(
+                "bed-given-up-across-dimensions",
+                "Midnight, a bed in reach that the server refuses; after it is given up, the"
+                        + " player goes to the Nether and back, then reconnects, the same night",
+                "Leaves the bed alone without saying so again, and sleeps there the next night");
+        this.modMessages.clear();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.refusedBed = bed;
+        this.night();
+        try {
+            this.context.waitFor(
+                    client ->
+                            this.serverBedUses.stream().filter(bed::equals).count()
+                                            >= AutoSleeper.TRIES_PER_BED
+                                    && !this.modMessages.isEmpty(),
+                    SLEEP_TIMEOUT_TICKS);
+        } catch (AssertionError e) {
+            throw new AssertionError(
+                    "Expected the refused bed given up after "
+                            + AutoSleeper.TRIES_PER_BED
+                            + " tries, but the server saw "
+                            + this.serverBedUses
+                            + " and the mod said "
+                            + this.modMessages.stream().map(TranslatableContents::getKey).toList());
+        }
+        this.assertToldOnce(AutoSleeper.BED_UNUSABLE_MESSAGE, bed);
+        this.visitTheNether();
+        this.serverBedUses.clear();
+        this.clientBedUses.set(0);
+        this.modMessages.clear();
+        this.standAt(CENTRE, 180.0F);
+        this.context.waitTicks(AutoSleeper.RETRY_INTERVAL_TICKS * 4);
+        this.assertNoBedUse("after a trip to the Nether and back");
+        this.assertNoMessage();
+        this.reconnect();
+        this.context.waitTicks(AutoSleeper.RETRY_INTERVAL_TICKS * 4);
+        this.assertNoBedUse("after a reconnect the same night");
+        this.assertNoMessage();
+        this.refusedBed = null;
+        this.day();
+        this.night();
+        this.fallAsleepIn(bed, SLEEP_TIMEOUT_TICKS);
     }
 
     /** The near bed (in reach) with a monster beside it, and a far bed 11 blocks away. */

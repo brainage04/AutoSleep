@@ -3,8 +3,14 @@ pluginManagement {
 		maven {
 			name = 'Fabric'
 			url = 'https://maven.fabricmc.net/'
+			content { excludeGroup 'io.github.brainage04' }
 		}
 		mavenCentral()
 		gradlePluginPortal()
+	}
+	resolutionStrategy.eachPlugin {
+		if (requested.id.id == 'io.github.brainage04.java-quality-conventions') {
+			useModule("io.github.brainage04:java-quality-conventions-gradle:${requested.version}")
+		}
 	}
 }
