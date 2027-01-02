@@ -6,8 +6,9 @@ This directory is the maintained map for verifying the user-facing behavior of A
 
 - Submit every Gradle or Minecraft run through `~/.omp/agent/tools/bin/nomad-heavy --mem 12G --label autosleep-verify --lock "$PWD/.gametest.lock" --checkout "$PWD"`.
 - Run `.omp/skills/verify-autosleep/scripts/doctor.sh "$PWD"` before submitting and confirm an eligible Nomad node can take the job.
-- Run under headless Xvfb (`LIBGL_ALWAYS_SOFTWARE=1`, `AUTOSLEEP_RECORDING_AUDIO=off`, `AUTOSLEEP_RECORDING_DISPLAY` unset, `AUTOSLEEP_RECORDING_DISPLAY_FILE=/dev/null`). Never drive `WAYLAND_DISPLAY=wayland-0`.
+- Render on a graphics-card display (`AUTOSLEEP_RECORDING_DISPLAY=:1` on server2, or the display in `/etc/gametest-recording-display`); never on Xvfb or software GL. Talk to the display over X11, never `WAYLAND_DISPLAY=wayland-0`.
 - Let Gradle recreate `build/run/clientGameTest/` via `deleteGameTestRunDir` and `prepareClientGameTestRun` so every run starts from a clean options file (`1920x1080`, GUI scale 3, `-Ddevauth.enabled=false`).
+- Pass the display through `AUTOSLEEP_RECORDING_DISPLAY=:1` (or `AUTOSLEEP_RECORDING_DISPLAY_FILE`); a run without a card fails before the client starts.
 - Keep scratch logs under `/srv/agent-ssd1/scratch/<task>/` and copy proof out of `build/verify-proof/` into a persistent proof directory before cleanup.
 
 ## Driving conventions

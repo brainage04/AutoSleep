@@ -4,8 +4,8 @@
 #
 # Screen: the GPU display named by AUTOSLEEP_RECORDING_DISPLAY, or by the host file /etc/gametest-recording-display
 # ("<display> [expected-renderer]", e.g. ":1 NVIDIA"). That display is held for the whole run by an exclusive lock, and
-# the run fails unless the client really draws with the expected renderer. Without either, the game runs on a headless
-# 1920x1080 Xvfb screen.
+# the run fails unless the client really draws with the expected renderer. There is no Xvfb or software fallback: a
+# recording without a graphics-card display is refused before the client starts.
 #
 # Sound: with a reachable PulseAudio server the game plays into a private null sink and ffmpeg records that sink's
 # monitor as well, so the recording has the game's sound; the desktop's default sink is never touched. The null sink and
@@ -19,7 +19,7 @@
 # date each scenario.
 set -uo pipefail
 
-# The recording is of an X screen, whether that is the GPU display or Xvfb.
+# The recording is of the graphics card's X display.
 unset WAYLAND_DISPLAY
 
 export OUT=build/recording
@@ -33,39 +33,45 @@ expected_renderer="NVIDIA"
 if [ -z "$display" ] && [ -f "${AUTOSLEEP_RECORDING_DISPLAY_FILE:-/etc/gametest-recording-display}" ]; then
 	read -r display expected_renderer < "${AUTOSLEEP_RECORDING_DISPLAY_FILE:-/etc/gametest-recording-display}"
 fi
+if [ -z "$display" ]; then
+	echo "A recording needs a graphics card display, and none is configured. Set AUTOSLEEP_RECORDING_DISPLAY=:1 or write '<display> <expected renderer>' (for example ':1 NVIDIA') to ${AUTOSLEEP_RECORDING_DISPLAY_FILE:-/etc/gametest-recording-display}. The client was not started." >&2
+	exit 1
+fi
+display="${display%.0}"
+if [ "$display" = ":0" ]; then
+	echo "Refusing display :0: it is the live desktop. Record on a dedicated graphics-card display such as :1; the client was not started." >&2
+	exit 1
+fi
 
 audio_module=""
-lock_fd=""
 trap 'if [ -n "$audio_module" ]; then pactl unload-module "$audio_module" >/dev/null 2>&1; fi' EXIT
 
 rm -rf "$OUT" build/run/clientGameTest/logs
 mkdir -p "$OUT"
 
-gradle_args=(-PautosleepGuiScale="$AUTOSLEEP_GUI_SCALE")
-if [ -n "$display" ]; then
-	# One client on the shared display at a time: a second take would record the first one's window.
-	display_number="${display#:}"
-	exec 9>"/tmp/.gtr-recording-display-${display_number}.lock"
-	if ! flock -n 9; then
-		echo "The X display ${display} is already recording: not starting a second take." >&2
+# One client on the shared display at a time: a second take would record the first one's window.
+display_number="${display#:}"
+exec 9>"/tmp/.gtr-recording-display-${display_number}.lock"
+if ! flock -n 9; then
+	echo "The X display ${display} is already recording: not starting a second take." >&2
+	exit 1
+fi
+export DISPLAY="$display"
+gradle_args=(-PautosleepGuiScale="$AUTOSLEEP_GUI_SCALE" -PautosleepRequireNvidia=true)
+echo "Screen: GPU display ${display}, renderer must be ${expected_renderer}"
+
+if command -v glxinfo >/dev/null 2>&1; then
+	renderer=$(glxinfo -B | sed -n 's/^[[:space:]]*OpenGL renderer string:[[:space:]]*//p' | head -1)
+	if [ -z "$renderer" ] || [ "${renderer#*"$expected_renderer"}" = "$renderer" ]; then
+		echo "The display ${display} does not draw with ${expected_renderer} (renderer: ${renderer:-none})." >&2
 		exit 1
 	fi
-	lock_fd=9
-	export DISPLAY="$display"
-	gradle_args+=(-PautosleepRequireNvidia=true)
-	export AUTOSLEEP_REQUIRE_NVIDIA=true
-	echo "Screen: GPU display ${display}, renderer must be ${expected_renderer}"
+	echo "Pre-flight renderer check: $renderer"
+fi
 
-	if command -v glxinfo >/dev/null 2>&1; then
-		renderer=$(glxinfo -B | sed -n 's/^[[:space:]]*OpenGL renderer string:[[:space:]]*//p' | head -1)
-		if [ -z "$renderer" ] || [ "${renderer#*"$expected_renderer"}" = "$renderer" ]; then
-			echo "The display ${display} does not draw with ${expected_renderer} (renderer: ${renderer:-none})." >&2
-			exit 1
-		fi
-		echo "Pre-flight renderer check: $renderer"
-	fi
-else
-	echo "Screen: headless Xvfb at ${SCREEN}"
+if [ "${AUTOSLEEP_NO_VIDEO:-0}" = 1 ]; then
+	ALSOFT_DRIVERS=null timeout 20m ./gradlew --no-daemon -PautosleepRequireNvidia=true runClientGameTest
+	exit $?
 fi
 
 if [ "${AUTOSLEEP_RECORDING_AUDIO:-auto}" != off ] && pactl info >/dev/null 2>&1; then
@@ -99,11 +105,7 @@ fi
 
 ./gradlew --no-daemon "${gradle_args[@]}" build || exit $?
 
-if [ -n "$lock_fd" ]; then
-	scripts/capture-client-gametest.sh
-else
-	xvfb-run -a -s "-screen 0 ${SCREEN}x24" scripts/capture-client-gametest.sh
-fi
+scripts/capture-client-gametest.sh
 status=$?
 
 log=build/run/clientGameTest/logs/latest.log

@@ -136,23 +136,17 @@ Each of those steps starts its night from a day, because a player woken at night
 |85|`terrain-gap`|a gap of five blocks|stays, tells the player once|
 
 ```shell
-./gradlew runClientGameTest
+DISPLAY=:1 ALSOFT_DRIVERS=null ./gradlew --no-daemon -PautosleepRequireNvidia=true runClientGameTest
 ```
 
-On a headless Linux machine without a GPU display, run it under Xvfb:
-
-```shell
-ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 \
-xvfb-run -a --server-args="-screen 0 1920x1080x24" \
-./gradlew --no-daemon runClientGameTest
-```
+Client runs need a graphics-card display; the build no longer starts a private Xvfb or falls back to software rendering. On server2 the NVIDIA headless display is `:1`. Without `DISPLAY`, or with the live desktop `:0`, the client fails rather than rendering with llvmpipe or opening a window on the desktop.
 
 `-PautosleepTestTicksPerSecond=100` runs the same steps at up to 100 ticks per second in a 640x360 window, which holds the same GUI pixels. Loading a world and its chunks stays at normal speed. Leave it out for a recording.
 
 The client GameTest window is 1920x1080 at GUI scale 3, so it fills that screen with the same 640x360 GUI pixels these recordings have always shown.
 
 `scripts/record-client-gametest.sh` builds the mod, runs the unit tests and records the client GameTests the same way into `build/recording/raw.mp4`.
-On a host with a GPU display for recordings, name it in `AUTOSLEEP_RECORDING_DISPLAY` (`:1`) or in `/etc/gametest-recording-display` (`:1 NVIDIA`): the run then draws on that display, holds it under `/tmp/.gtr-recording-display-1.lock` for the whole take, and fails unless the client reports an NVIDIA renderer.
+A recording needs a GPU display: name it in `AUTOSLEEP_RECORDING_DISPLAY` (`:1`) or in `/etc/gametest-recording-display` (`:1 NVIDIA`). The run draws on that display, holds it under `/tmp/.gtr-recording-display-1.lock` for the whole take, and fails before starting the client when no display is configured or when the client does not report an NVIDIA renderer. There is no Xvfb or software fallback.
 When a PulseAudio server is reachable it also records the game's sound: the game plays into a private null sink at 0.00 dB (`audio-sink-inputs.txt`), ffmpeg records that sink's monitor as 32-bit float (`-c:a pcm_f32le` before `-i`, avoiding 16-bit detail loss on -42 dBFS footsteps) into `build/recording/raw-audio.wav`, and the sink is removed afterwards, so the desktop's own output is never touched. Footsteps play at 0.15 volume (`Entity.java:1328`), so keep capture at unity rather than adding a fixed capture gain. The scene uses a plank floor because grass steps put 92% of their energy above 4 kHz compared with 0.2% for wood steps.
 Without one (or with `AUTOSLEEP_RECORDING_AUDIO=off`) it records video only and says so.
 Every step and observation the test makes prints a `[CLIENT_GAMETEST_RECORDER] <epoch millis>` line into the game log. With `ffmpeg-start` (the capture's epoch) those lines date each scenario in the recording.
@@ -167,7 +161,8 @@ nomad-heavy --host server2 --mem 10G --lock "$PWD/.gametest.lock" \
   --checkout "$PWD" --fetch build/recording/ --fetch build/run/clientGameTest/logs/ \
   --fetch build/libs/ -- env AUTOSLEEP_RECORDING_DISPLAY=:1 scripts/record-client-gametest.sh
 
-# Headless client GameTests without recording (never --quick: client runs are not quick jobs)
-nomad-heavy --mem 8G --lock "$PWD/.gametest.lock" --checkout "$PWD" -- \
-  xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew --no-daemon runClientGameTest
+# Client GameTests without recording, on server2's GPU display :1 (never --quick: client runs are not quick jobs)
+nomad-heavy --host server2 --mem 8G --lock "$PWD/.gametest.lock" --checkout "$PWD" -- \
+  env AUTOSLEEP_RECORDING_DISPLAY=:1 AUTOSLEEP_RECORDING_AUDIO=off AUTOSLEEP_NO_VIDEO=1 \
+  scripts/record-client-gametest.sh
 ```
