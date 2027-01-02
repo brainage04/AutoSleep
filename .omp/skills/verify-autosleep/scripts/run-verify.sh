@@ -37,7 +37,6 @@ done
 
 cd "$repo_root" || exit 1
 unset WAYLAND_DISPLAY
-unset AUTOSLEEP_RECORDING_DISPLAY
 
 resolved_out=$(python3 - "$repo_root" "$out_dir" <<'PY'
 import sys
@@ -103,17 +102,10 @@ mkdir -p -- "$resolved_out" || exit 1
 used_video=0
 if [ "$no_video" -eq 0 ] && command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
 	used_video=1
-	LIBGL_ALWAYS_SOFTWARE=1 \
-	AUTOSLEEP_RECORDING_AUDIO=off \
-	AUTOSLEEP_RECORDING_DISPLAY="" \
-	AUTOSLEEP_RECORDING_DISPLAY_FILE=/dev/null \
-	scripts/record-client-gametest.sh
+	AUTOSLEEP_RECORDING_AUDIO=off scripts/record-client-gametest.sh
 	run_status=$?
 else
-	ALSOFT_DRIVERS=null \
-	LIBGL_ALWAYS_SOFTWARE=1 \
-	xvfb-run -a -s "-screen 0 1920x1080x24" \
-	./gradlew --no-daemon runClientGameTest
+	AUTOSLEEP_NO_VIDEO=1 AUTOSLEEP_RECORDING_AUDIO=off scripts/record-client-gametest.sh
 	run_status=$?
 fi
 

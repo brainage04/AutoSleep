@@ -18,7 +18,7 @@ Read the feature map index at `skill://verify-autosleep/features/README.md` befo
 
 ## Launch
 
-Every Gradle, JVM, or Minecraft run goes through `~/.omp/agent/tools/bin/nomad-heavy` with `--mem 12G` (or `--mem 8G` without video capture), never directly on the host and never with `--quick`. Everything runs headless under `xvfb-run` on the Nomad node. Never drive Thomas's live desktop (`WAYLAND_DISPLAY=wayland-0`), and never pass `--host pc` or `--pc-reason` unless Thomas explicitly asks for a PC-local run.
+Every Gradle, JVM, or Minecraft run goes through `~/.omp/agent/tools/bin/nomad-heavy` with `--mem 12G` (or `--mem 8G` without video capture), never directly on the host and never with `--quick`. Client runs need a graphics card: target `--host server2` and set `AUTOSLEEP_RECORDING_DISPLAY=:1` (server2's NVIDIA headless display). There is no Xvfb or software fallback; without a display the client is refused before it starts. Never drive Thomas's live desktop (`WAYLAND_DISPLAY=wayland-0`), and never pass `--host pc` or `--pc-reason` unless Thomas explicitly asks for a PC-local run.
 
 Client GameTests start from an empty run directory on every launch: Gradle runs `deleteGameTestRunDir` and `prepareClientGameTestRun` (`build.gradle`) to recreate `build/run/clientGameTest/options.txt` (1920x1080 window, GUI scale 3, `maxFps:30`, `renderDistance:5`, `-Ddevauth.enabled=false`). `GameTestServers.serverProperties()` binds each embedded dedicated test server to an ephemeral port (`new ServerSocket(0)`), so two separate checkouts can run concurrently on different Nomad mirrors. Concurrent runs inside the same checkout serialize through `--lock "$PWD/.gametest.lock"`.
 
@@ -28,23 +28,25 @@ Start a verified batch run with video capture and automatic proof extraction:
 LOG=/srv/agent-ssd1/scratch/<task>/autosleep-verify.log
 mkdir -p "$(dirname "$LOG")"
 setsid --fork --wait ~/.omp/agent/tools/bin/nomad-heavy \
+  --host server2 \
   --mem 12G \
   --label autosleep-verify \
   --lock "$PWD/.gametest.lock" \
   --checkout "$PWD" \
   --fetch build/verify-proof/ \
   --fetch build/run/clientGameTest/logs/ \
-  -- .omp/skills/verify-autosleep/scripts/run-verify.sh \
+  -- env AUTOSLEEP_RECORDING_DISPLAY=:1 \
+     .omp/skills/verify-autosleep/scripts/run-verify.sh \
      --step <step-id> \
      --out build/verify-proof/latest \
   > "$LOG" 2>&1
 ```
 
-`run-verify.sh` clears `WAYLAND_DISPLAY` and `AUTOSLEEP_RECORDING_DISPLAY`, sets `AUTOSLEEP_RECORDING_DISPLAY_FILE=/dev/null`, and accepts `--out` only when it resolves to a descendant of `build/verify-proof/` inside the checkout (rejecting `build/verify-proof` itself, the checkout root, parent escapes, and symlinks).
+`run-verify.sh` clears `WAYLAND_DISPLAY`, renders on the configured graphics-card display (`AUTOSLEEP_RECORDING_DISPLAY` or `/etc/gametest-recording-display`) and fails before starting the client when none is configured or the card is not NVIDIA. It accepts `--out` only when it resolves to a descendant of `build/verify-proof/` inside the checkout (rejecting `build/verify-proof` itself, the checkout root, parent escapes, and symlinks).
 
 Wait for completion with `~/.omp/agent/tools/bin/nomad-wait --timeout 1h "$LOG"` rather than polling.
 
-For a faster log-only run without `ffmpeg` capture, pass `--no-video` to `run-verify.sh` (or run `env ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew --no-daemon runClientGameTest`).
+For a faster log-only run without `ffmpeg` capture, pass `--no-video` to `run-verify.sh`. It still renders on the graphics-card display and checks for an NVIDIA renderer.
 
 The mod is usable inside the launched client when `build/run/clientGameTest/logs/latest.log` contains:
 
@@ -123,5 +125,5 @@ ls -la "$PROOF_DIR"
 All helper scripts live in `.omp/skills/verify-autosleep/scripts/` and are executable:
 
 - `.omp/skills/verify-autosleep/scripts/doctor.sh [checkout-dir]` checks checkout prerequisites and Nomad capacity before launch. `.omp/skills/verify-autosleep/scripts/doctor.sh --log <latest.log> [--step <step-id>]` verifies startup and step outcome after launch.
-- `.omp/skills/verify-autosleep/scripts/run-verify.sh [--no-video] [--step <id[,id...]>] [--out <proof-subdir>]` validates that `--out` resolves inside `build/verify-proof/` (default `build/verify-proof/latest`), unsets `WAYLAND_DISPLAY` and `AUTOSLEEP_RECORDING_DISPLAY`, runs `scripts/record-client-gametest.sh` under headless Xvfb (or plain `runClientGameTest` with `--no-video`), and calls `extract-proof.py` with `--run-exit` and `--end` before returning the Gradle exit code.
+- `.omp/skills/verify-autosleep/scripts/run-verify.sh [--no-video] [--step <id[,id...]>] [--out <proof-subdir>]` validates that `--out` resolves inside `build/verify-proof/` (default `build/verify-proof/latest`), unsets `WAYLAND_DISPLAY`, runs `scripts/record-client-gametest.sh` on the configured graphics-card display (or with `AUTOSLEEP_NO_VIDEO=1` for a log-only run), and calls `extract-proof.py` with `--run-exit` and `--end` before returning the Gradle exit code.
 - `.omp/skills/verify-autosleep/scripts/extract-proof.py --log <latest.log> --step <id[,id...]> --out <dir> [--raw <raw.mp4> --start <ffmpeg-start> --end <ffmpeg-end>] [--run-exit <code>]` validates positive per-step completion, filters per-step logs, and extracts before, action, and end PNG frames from the recorded capture (failing explicitly if any required frame event is missing).

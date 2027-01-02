@@ -62,7 +62,7 @@ loom {
 	runs {
 		matching { it.name == "clientGameTest" }.configureEach {
 			def testTicksPerSecond = providers.gradleProperty("autosleepTestTicksPerSecond")
-			// Software rendering of a film-sized window is slower than a fast tick.
+			// A smaller window keeps a fast-tick run cheap.
 			if (testTicksPerSecond.present) {
 				programArgs "--width", "640", "--height", "360"
 				vmArg "-Dautosleep.testTicksPerSecond=" + testTicksPerSecond.get()
@@ -186,9 +186,17 @@ tasks.register("prepareClientGameTestRun") {
 
 tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	dependsOn(tasks.named("prepareClientGameTestRun"))
-	if (providers.gradleProperty("autosleepShowcase").getOrElse("false").toBoolean()) {
-		// The capture script owns DISPLAY. A second Xvfb would leave the recording black.
-		useXvfb.set(false)
+	// Client runs use the display the caller provides (the recording script, CI's xvfb-run, or a
+	// dedicated :1) instead of starting a private software Xvfb. Never open a window on the live desktop.
+	useXvfb.set(false)
+	doFirst {
+		def display = providers.environmentVariable("DISPLAY").orNull?.trim() ?: ""
+		if (display.isEmpty()) {
+			throw new GradleException("AutoSleep client GameTests need a graphics-card display: set DISPLAY=:1 (server2's NVIDIA headless display). There is no Xvfb or software fallback.")
+		}
+		if (display == ":0" || display == ":0.0") {
+			throw new GradleException("Refusing DISPLAY=:0: it is the live desktop. Use a dedicated graphics-card display such as :1.")
+		}
 	}
 }
 // END CLIENT GAMETEST RUN SETUP
